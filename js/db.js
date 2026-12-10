@@ -99,6 +99,7 @@ export const addEntry = row => w(async () => {
   if (p && row.kind !== 'note' && row.kind !== 'order' && (!p.last_contact_at || p.last_contact_at < data.at)) p.last_contact_at = data.at;
   return data;
 });
+export const updateEntry = (id, patch) => w(async () => { const { data, error } = await sb.from('ftc_timeline').update(patch).eq('id', id).select().single(); if (error) fail(error); return data; });
 export const removeEntry = id => w(async () => { const { error } = await sb.from('ftc_timeline').delete().eq('id', id); if (error) fail(error); });
 
 /* ---------- other people's changes ---------- */

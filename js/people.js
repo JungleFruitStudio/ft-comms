@@ -1,6 +1,7 @@
 // People: the list (search, filter by tag or saved segment, pick people to email or tag) and one person's page
 // (their details, how to reach them, what they agreed to, and everything that has happened with them).
-import { state, person, org, segment, create, update, remove, timeline, addEntry, removeEntry } from './db.js';
+import { state, person, org, segment, create, update, remove, timeline, addEntry, updateEntry, removeEntry } from './db.js';
+import { richEditor, entryBody, asHtml } from './rich.js';
 import { $, $$, esc, toast, modal, confirmBox, promptBox } from './ui.js';
 import * as M from './model.js';
 
@@ -202,21 +203,50 @@ export async function personPage(main, id) {
     try { await remove('people', id); location.hash = '#/'; } catch (er) { toast('Couldn’t delete: ' + er.message, 'error'); } };
 
   const tl = $('#tl', main);
+  let shown = [];
   const drawTl = async () => {
     let rows; try { rows = await timeline(id); } catch (er) { tl.innerHTML = `<p class="muted small">Couldn’t load the timeline: ${esc(er.message)}</p>`; return; }
     if (!tl.isConnected) return;
-    tl.innerHTML = rows.length ? rows.map(r => `<div class="tl-item"><div class="tl-when">${esc(M.when(r.at))}</div><div><span class="chip ${/_in$/.test(r.kind) ? 'blue' : /_out$/.test(r.kind) ? 'green' : r.kind === 'note' ? 'grey' : 'amber'}">${esc(M.KINDS[r.kind] || r.kind)}</span> <strong>${esc(r.summary)}</strong>${r.body ? `<div class="tl-body">${esc(r.body)}</div>` : ''}</div><button class="x" data-rm="${r.id}" aria-label="Remove this entry">×</button></div>`).join('') : `<p class="muted small">Nothing yet. Emails sent from FT Comms show up here by themselves; add notes, calls and texts with the buttons above.</p>`;
+    tl.innerHTML = rows.length ? rows.map(r => { const rich = r.meta && r.meta.rich, can = EDITABLE.includes(r.kind);
+      return `<div class="tl-item${can ? ' can-edit' : ''}" data-id="${r.id}"><div class="tl-when">${esc(M.when(r.at))}</div><div${can ? ' data-edit title="Click to edit"' : ''}><span class="chip ${/_in$/.test(r.kind) ? 'blue' : /_out$/.test(r.kind) ? 'green' : r.kind === 'note' ? 'grey' : 'amber'}">${esc(M.KINDS[r.kind] || r.kind)}</span>${rich ? '' : ` <strong>${esc(r.summary)}</strong>`}${entryBody(r)}</div><span class="tl-acts">${can ? `<button class="x" data-ed aria-label="Edit this entry" title="Edit">${PEN}</button>` : ''}<button class="x" data-rm="${r.id}" aria-label="Remove this entry" title="Remove">×</button></span></div>`; }).join('') : `<p class="muted small">Nothing yet. Emails sent from FT Comms show up here by themselves; add notes, calls and texts with the buttons above.</p>`;
+    shown = rows;
   };
   drawTl();
-  tl.onclick = async e => { const b = e.target.closest('[data-rm]'); if (!b) return; if (!await confirmBox('Remove this entry from the timeline?', 'Remove', true)) return;
+  tl.onclick = async e => {
+    if (e.target.closest('a')) return;
+    const ed = e.target.closest('[data-ed], [data-edit]');
+    if (ed && !getSelection().toString()) { const r = shown.find(x => x.id === +ed.closest('.tl-item').dataset.id); if (r) entryBox(id, r, () => { drawTl(); head(); }); return; }
+    const b = e.target.closest('[data-rm]'); if (!b) return; if (!await confirmBox('Remove this entry from the timeline?', 'Remove', true)) return;
     try { await removeEntry(+b.dataset.rm); drawTl(); } catch (er) { toast('Couldn’t remove it: ' + er.message, 'error'); } };
-  $$('[data-add]', main).forEach(b => b.onclick = () => {
-    const kind = b.dataset.add, label = { note: 'Add a note', call: 'Log a call', meeting: 'Log a meeting', text_out: 'Log a text' }[kind];
-    const m = modal(`<h3>${label}</h3><div class="stack">${kind === 'text_out' ? `<div class="seg" id="dir"><button class="on" data-k="text_out">I sent it</button><button data-k="text_in">They sent it</button></div>` : ''}
-      <label class="field"><span>${kind === 'note' ? 'Note' : 'What was said'}</span><textarea class="input" id="body" rows="5"></textarea></label><div class="row end"><button class="btn primary" id="go">Save</button></div></div>`);
-    let k = kind; setTimeout(() => $('#body', m.el).focus(), 30);
-    $$('#dir button', m.el).forEach(x => x.onclick = () => { k = x.dataset.k; $$('#dir button', m.el).forEach(y => y.classList.toggle('on', y === x)); });
-    $('#go', m.el).onclick = async () => { const body = $('#body', m.el).value.trim(); if (!body) return m.close();
-      try { await addEntry({ person_id: id, kind: k, summary: body.split('\n')[0].slice(0, 90), body: body.length > 90 || body.includes('\n') ? body : '' }); m.close(); drawTl(); head(); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } };
-  });
+  $$('[data-add]', main).forEach(b => b.onclick = () => entryBox(id, { kind: b.dataset.add }, () => { drawTl(); head(); }));
+}
+
+/* add or change a timeline entry by hand: a note, call, meeting or text, with formatting */
+const EDITABLE = ['note', 'call', 'meeting', 'text_out', 'text_in'];
+const PEN = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3l2.5 2.5L6 12.5l-3 .5.5-3z"/></svg>';
+const local = iso => { const d = iso ? new Date(iso) : new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+function entryBox(personId, r, done) {
+  const isNew = !r.id, text = /^text_/.test(r.kind);
+  const label = isNew ? { note: 'Add a note', call: 'Log a call', meeting: 'Log a meeting', text_out: 'Log a text' }[r.kind] : `Edit this ${{ note: 'note', call: 'call', meeting: 'meeting', text_out: 'text', text_in: 'text' }[r.kind]}`;
+  const m = modal(`<h3>${label}</h3><div class="stack">
+    <div class="row between" style="flex-wrap:wrap;gap:12px">${text ? `<div class="seg" id="dir"><button class="${r.kind !== 'text_in' ? 'on' : ''}" data-k="text_out">I sent it</button><button class="${r.kind === 'text_in' ? 'on' : ''}" data-k="text_in">They sent it</button></div>` : '<span></span>'}
+      <label class="row small muted">When <input class="input" id="at" type="datetime-local" value="${local(r.at)}" style="width:auto"></label></div>
+    <div class="field"><span>${r.kind === 'note' ? 'Note' : 'What was said'}</span><div id="ed"></div></div>
+    <div class="row end"><button class="btn ghost" id="no">Cancel</button><button class="btn primary" id="go">Save</button></div></div>`);
+  m.el.classList.add('roomy', 'entry');
+  const ed = richEditor($('#ed', m.el), isNew ? '' : asHtml(r), r.kind === 'note' ? 'Write a note. Type “- ” for a bulleted list.' : '');
+  setTimeout(() => ed.focus(), 30);
+  let k = r.kind;
+  $$('#dir button', m.el).forEach(x => x.onclick = () => { k = x.dataset.k; $$('#dir button', m.el).forEach(y => y.classList.toggle('on', y === x)); });
+  $('#no', m.el).onclick = () => m.close();
+  const save = async () => {
+    const plain = ed.text(), html = ed.html();
+    if (!plain) { if (isNew) return m.close(); return toast('There’s nothing written. To get rid of the entry, use × in the timeline.', 'error'); }
+    const atV = $('#at', m.el).value, at = atV ? new Date(atV).toISOString() : new Date().toISOString();
+    const row = { kind: k, at, summary: plain.split('\n')[0].replace(/^• /, '').slice(0, 90), body: html, meta: { ...(r.meta || {}), rich: true } };
+    try { isNew ? await addEntry({ person_id: personId, ...row }) : await updateEntry(r.id, row); m.close(); done(); }
+    catch (er) { toast('Couldn’t save: ' + er.message, 'error'); }
+  };
+  $('#go', m.el).onclick = save;
+  m.el.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } });
 }

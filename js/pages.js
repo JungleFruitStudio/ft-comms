@@ -2,6 +2,7 @@
 import { state, org, segment, create, update, remove, recent, timelineOf, person, saveSetting, isAdmin, api } from './db.js';
 import { $, $$, esc, toast, confirmBox, promptBox } from './ui.js';
 import { tagBox, newPerson } from './people.js';
+import { entryBody } from './rich.js';
 import * as M from './model.js';
 
 const orgOf = id => org(id);
@@ -68,7 +69,7 @@ export async function orgPage(main, id) {
   let rows; try { rows = await timelineOf(ids); } catch (er) { if (tl.isConnected) tl.innerHTML = `<p class="muted small">Couldn’t load: ${esc(er.message)}</p>`; return; }
   if (!tl.isConnected) return;
   tl.innerHTML = rows.length ? rows.map(r => { const p = person(r.person_id);
-    return `<div class="tl-item"><div class="tl-when">${esc(M.when(r.at))}</div><div><span class="chip ${/_in$/.test(r.kind) ? 'blue' : /_out$/.test(r.kind) ? 'green' : r.kind === 'note' ? 'grey' : 'amber'}">${esc(M.KINDS[r.kind] || r.kind)}</span> <a href="#/p/${r.person_id}">${esc(p ? M.fullName(p) : 'Someone')}</a> <strong>${esc(r.summary)}</strong>${r.body ? `<div class="tl-body">${esc(r.body)}</div>` : ''}</div><span></span></div>`; }).join('')
+    return `<div class="tl-item"><div class="tl-when">${esc(M.when(r.at))}</div><div><span class="chip ${/_in$/.test(r.kind) ? 'blue' : /_out$/.test(r.kind) ? 'green' : r.kind === 'note' ? 'grey' : 'amber'}">${esc(M.KINDS[r.kind] || r.kind)}</span> <a href="#/p/${r.person_id}">${esc(p ? M.fullName(p) : 'Someone')}</a> ${r.meta && r.meta.rich ? '' : `<strong>${esc(r.summary)}</strong>`}${entryBody(r)}</div><span></span></div>`; }).join('')
     : `<p class="muted small">Nothing yet. Add notes, calls and meetings from a person’s page.</p>`;
 }
 
@@ -134,7 +135,7 @@ export async function messagesPage(main) {
     <div class="panel"><h3>Recent texts</h3><div class="tl" id="tl"><p class="muted small">Loading</p></div></div>`;
   let rows = []; try { rows = await recent(['text_in', 'text_out']); } catch (er) { $('#tl', main).innerHTML = `<p class="muted small">Couldn’t load: ${esc(er.message)}</p>`; return; }
   const tl = $('#tl', main); if (!tl) return;
-  tl.innerHTML = rows.length ? rows.map(r => { const p = person(r.person_id); return `<div class="tl-item"><div class="tl-when">${esc(M.when(r.at))}</div><div><a href="#/p/${r.person_id}"><strong>${esc(p ? M.fullName(p) : 'Someone')}</strong></a> <span class="chip ${r.kind === 'text_in' ? 'blue' : 'green'}">${r.kind === 'text_in' ? 'Received' : 'Sent'}</span><div class="tl-body">${esc(r.body || r.summary)}</div></div><span></span></div>`; }).join('') : `<p class="muted small">No texts logged yet.</p>`;
+  tl.innerHTML = rows.length ? rows.map(r => { const p = person(r.person_id); return `<div class="tl-item"><div class="tl-when">${esc(M.when(r.at))}</div><div><a href="#/p/${r.person_id}"><strong>${esc(p ? M.fullName(p) : 'Someone')}</strong></a> <span class="chip ${r.kind === 'text_in' ? 'blue' : 'green'}">${r.kind === 'text_in' ? 'Received' : 'Sent'}</span>${entryBody(r, r.summary)}</div><span></span></div>`; }).join('') : `<p class="muted small">No texts logged yet.</p>`;
 }
 
 /* ---------------- settings ---------------- */
