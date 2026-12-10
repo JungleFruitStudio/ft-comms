@@ -28,7 +28,7 @@ export function tagBox(el, values, suggestions, onChange, placeholder = 'Add a t
 }
 
 /* "Introduced by": pick someone in the registry (they're linked) or type any name (kept as text) */
-function introLabels(exceptId) {
+export function introLabels(exceptId) {
   const seen = new Map();
   for (const q of state.people) { if (q.id === exceptId) continue; const o = org(q.org_id); let l = M.fullName(q) + (o ? ' · ' + o.name : '');
     if (seen.has(l)) l += ' · ' + ((q.emails || [])[0] || M.fmtPhone((q.phones || [])[0]) || q.id.slice(0, 4)); seen.set(l, q.id); }

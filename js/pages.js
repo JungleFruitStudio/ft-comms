@@ -1,7 +1,7 @@
 // The smaller pages: organizations, segments (saved filters), messages, and settings.
 import { state, org, segment, create, update, remove, recent, timelineOf, person, saveSetting, isAdmin, api } from './db.js';
-import { $, $$, esc, toast, confirmBox, promptBox } from './ui.js';
-import { tagBox, newPerson } from './people.js';
+import { $, $$, esc, toast, confirmBox, promptBox, modal } from './ui.js';
+import { tagBox, newPerson, introLabels } from './people.js';
 import { entryBody } from './rich.js';
 import * as M from './model.js';
 
@@ -15,9 +15,53 @@ export function orgsPage(main) {
     <div class="head"><div><h1>Organizations</h1><p>Boutiques, manufacturers, consultancies and other businesses. Open one to see its details, its people and what has happened with them.</p></div>
       <button class="btn primary" id="add"><i data-ic="make"></i>Add an organization</button></div>
     ${state.orgs.length ? `<table class="table ptable"><thead><tr><th>Name</th><th>Kind</th><th class="opt">City</th><th class="opt">Website</th><th>People</th></tr></thead><tbody>${[...state.orgs].sort((a, b) => a.name.localeCompare(b.name)).map(o => `<tr data-id="${o.id}"><td class="name">${esc(o.name || 'No name')}</td><td><span class="chip type">${esc(kindName(o.kind))}</span></td><td class="opt">${esc(o.city)}</td><td class="opt">${esc(o.website)}</td><td>${count(o.id)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">No organizations yet.</div>`}`;
-  $('#add', main).onclick = async () => { const name = await promptBox('Name of the organization', { yes: 'Add' }); if (!name || !name.trim()) return;
-    try { const o = await create('orgs', { name: name.trim() }); location.hash = '#/o/' + o.id; } catch (er) { toast('Couldn’t add it: ' + er.message, 'error'); } };
+  $('#add', main).onclick = () => newOrg();
   const t = $('tbody', main); if (t) t.onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/o/' + tr.dataset.id; };
+}
+
+/* add an organization: every detail at once, and the people who work there */
+const site = v => /^https?:\/\//i.test(v) ? v : 'https://' + v;
+const igUrl = v => 'https://instagram.com/' + String(v).trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/$/, '');
+export function newOrg() {
+  const m = modal(`<h3>Add an organization</h3><div class="stack">
+    <div class="grid2"><label class="field"><span>Name</span><input class="input" id="n"></label>
+      <label class="field"><span>Kind</span><select class="input" id="k">${M.ORG_KINDS.map(k => `<option value="${k[0]}" ${k[0] === 'boutique' ? 'selected' : ''}>${k[1]}</option>`).join('')}</select></label></div>
+    <div class="grid2"><label class="field"><span>Website</span><input class="input" id="w" placeholder="example.com"></label><label class="field"><span>Instagram</span><input class="input" id="ig" placeholder="@handle"></label></div>
+    <div class="grid2"><label class="field"><span>Email</span><input class="input" id="e" type="email"></label><label class="field"><span>Phone</span><input class="input" id="ph" type="tel"></label></div>
+    <div class="grid2"><label class="field"><span>City</span><input class="input" id="c"></label><label class="field"><span>Address</span><textarea class="input" id="a" rows="2"></textarea></label></div>
+    <div class="field"><span>People who work there</span><div id="ppl"></div><p class="small muted">Pick people already in FT Comms. Someone who belongs to another organization moves to this one.</p></div>
+    <label class="field"><span>Notes</span><textarea class="input" id="no" rows="4"></textarea></label>
+    <div class="row end"><button class="btn ghost" id="cancel">Cancel</button><button class="btn primary" id="go">Add</button></div></div>`);
+  m.el.classList.add('roomy');
+  setTimeout(() => $('#n', m.el).focus(), 30);
+  // the people picker: chips with ×, type a name and pick it from the list
+  const labels = introLabels(), picked = [], box = $('#ppl', m.el), dl = 'pl' + Math.random().toString(36).slice(2, 8);
+  const draw = () => {
+    box.innerHTML = `<div class="chips chipbox">${picked.map((id, i) => `<span class="chip grey">${esc(M.fullName(person(id)))}<button data-i="${i}" aria-label="Remove">×</button></span>`).join('')}<input list="${dl}" placeholder="Type a name"><datalist id="${dl}">${[...labels].filter(([, id]) => !picked.includes(id)).map(([l]) => `<option value="${esc(l)}">`).join('')}</datalist></div>`;
+    const inp = $('input', box);
+    inp.onchange = inp.oninput = () => { const id = labels.get(inp.value.trim()); if (id && !picked.includes(id)) { picked.push(id); draw(); $('input', box).focus(); } };
+    inp.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Backspace' && !inp.value && picked.length) { picked.pop(); draw(); $('input', box).focus(); } };
+    $$('[data-i]', box).forEach(b => b.onclick = () => { picked.splice(+b.dataset.i, 1); draw(); });
+  };
+  draw();
+  $('#cancel', m.el).onclick = () => m.close();
+  let going = false;
+  const go = async () => {
+    if (going) return;
+    const v = id => $(id, m.el).value.trim(), name = v('#n'), email = M.normEmail(v('#e'));
+    if (!name) return toast('Give the organization a name.', 'error');
+    if (email && !M.okEmail(email)) return toast('That email doesn’t look right.', 'error');
+    const dup = state.orgs.find(o => (o.name || '').trim().toLowerCase() === name.toLowerCase());
+    if (dup && !await confirmBox(`${dup.name} is already in FT Comms. Add another one with the same name?`, 'Add anyway')) return;
+    going = true;
+    try {
+      const o = await create('orgs', { name, kind: $('#k', m.el).value, website: v('#w'), instagram: v('#ig').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/$/, ''), email, phone: M.normPhone(v('#ph')), city: v('#c'), address: v('#a'), notes: v('#no') });
+      for (const id of picked) await update('people', id, { org_id: o.id });
+      m.close(); location.hash = '#/o/' + o.id;
+    } catch (er) { going = false; toast('Couldn’t add it: ' + er.message, 'error'); }
+  };
+  $('#go', m.el).onclick = go;
+  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.closest('.chipbox')) go(); };
 }
 
 /* one organization: its details, the people there, and everything that has happened with any of them */
@@ -25,7 +69,6 @@ export async function orgPage(main, id) {
   const o = org(id);
   if (!o) { main.innerHTML = `<a class="backlink" href="#/orgs"><i data-ic="back"></i>Organizations</a><div class="empty">This organization isn’t in the registry any more.</div>`; return; }
   const here = () => state.people.filter(p => p.org_id === id).sort((a, b) => M.fullName(a).localeCompare(M.fullName(b)));
-  const site = v => /^https?:\/\//i.test(v) ? v : 'https://' + v;
   main.innerHTML = `
     <a class="backlink" href="#/orgs"><i data-ic="back"></i>Organizations</a>
     <div class="head"><div class="grow"><h1 id="nm"></h1><p id="sub"></p></div>
@@ -37,8 +80,11 @@ export async function orgPage(main, id) {
           <div class="grid2"><label class="field"><span>Kind</span><select class="input" data-f="kind">${M.ORG_KINDS.map(k => `<option value="${k[0]}" ${o.kind === k[0] ? 'selected' : ''}>${k[1]}</option>`).join('')}</select></label>
             <label class="field"><span>City</span><input class="input" data-f="city" value="${esc(o.city)}"></label></div>
           <label class="field"><span>Address</span><textarea class="input" data-f="address" rows="2" style="min-height:0">${esc(o.address || '')}</textarea></label>
-          <label class="field"><span>Website</span><input class="input" data-f="website" value="${esc(o.website)}"></label>
-          <div id="open"></div>
+          <div class="grid2"><label class="field"><span>Website</span><input class="input" data-f="website" value="${esc(o.website)}"></label>
+            <label class="field"><span>Instagram</span><input class="input" data-f="instagram" value="${esc(o.instagram || '')}" placeholder="@handle"></label></div>
+          <div class="grid2"><label class="field"><span>Email</span><input class="input" data-f="email" type="email" value="${esc(o.email || '')}"></label>
+            <label class="field"><span>Phone</span><input class="input" data-f="phone" type="tel" value="${esc(M.fmtPhone(o.phone || ''))}"></label></div>
+          <div id="open" class="row"></div>
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="14">${esc(o.notes)}</textarea></label>
         </div></div>
       </div>
@@ -49,12 +95,15 @@ export async function orgPage(main, id) {
     </div>`;
   const head = () => { const q = org(id), n = here().length; $('#nm', main).textContent = q.name || 'No name';
     $('#sub', main).textContent = [kindName(q.kind), q.city, n + (n === 1 ? ' person' : ' people')].filter(Boolean).join(' · ');
-    $('#open', main).innerHTML = q.website ? `<a class="link small" href="${esc(site(q.website))}" target="_blank" rel="noopener">Open the website</a>` : ''; };
+    $('#open', main).innerHTML = [q.website ? `<a class="link small" href="${esc(site(q.website))}" target="_blank" rel="noopener">Open the website</a>` : '', q.instagram ? `<a class="link small" href="${esc(igUrl(q.instagram))}" target="_blank" rel="noopener">Open Instagram</a>` : '', q.email ? `<a class="link small" href="mailto:${esc(q.email)}">Email them</a>` : ''].join(''); };
   const who = () => { const l = here();
     $('#who', main).innerHTML = l.length ? `<table class="table ptable"><tbody>${l.map(p => `<tr data-id="${p.id}"><td class="name">${esc(M.fullName(p))}${p.title ? `<div class="detail">${esc(p.title)}</div>` : ''}</td><td>${esc((p.emails || [])[0] || M.fmtPhone((p.phones || [])[0]))}</td><td class="when">${esc(M.ago(p.last_contact_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small">Nobody is linked to this organization yet. Add a person here, or pick it as the organization on a person’s page.</p>`; };
   head(); who();
-  $$('[data-f]', main).forEach(inp => inp.onchange = async () => { const v = inp.value.trim();
-    if (inp.dataset.f === 'name' && !v) { inp.value = org(id).name; return toast('Give it a name.', 'error'); }
+  $$('[data-f]', main).forEach(inp => inp.onchange = async () => { let v = inp.value.trim(); const f = inp.dataset.f;
+    if (f === 'name' && !v) { inp.value = org(id).name; return toast('Give it a name.', 'error'); }
+    if (f === 'email') { v = M.normEmail(v); if (v && !M.okEmail(v)) return toast('That email doesn’t look right.', 'error'); }
+    if (f === 'phone') { v = M.normPhone(v); inp.value = M.fmtPhone(v); }
+    if (f === 'instagram') v = v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/$/, '');
     try { await update('orgs', id, { [inp.dataset.f]: v }); head(); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } });
   $('#who', main).onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/p/' + tr.dataset.id; };
   $('#np', main).onclick = () => newPerson(id);
