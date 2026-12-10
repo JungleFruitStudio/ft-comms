@@ -1,7 +1,7 @@
 // The smaller pages: organizations, segments (saved filters), messages, and settings.
 import { state, org, segment, create, update, remove, recent, timelineOf, person, saveSetting, isAdmin, api } from './db.js';
 import { $, $$, esc, toast, confirmBox, promptBox, modal } from './ui.js';
-import { tagBox, newPerson, introLabels } from './people.js';
+import { tagBox, newPerson, introLabels, introField } from './people.js';
 import { entryBody } from './rich.js';
 import * as M from './model.js';
 
@@ -9,14 +9,28 @@ const orgOf = id => org(id);
 
 /* ---------------- organizations ---------------- */
 const kindName = k => (M.ORG_KINDS.find(x => x[0] === k) || [])[1] || k;
+// how the organization list is ordered (click a column heading; kept on this computer)
+let oview = { sort: 'name', dir: 1 };
+try { Object.assign(oview, JSON.parse(localStorage.getItem('ftc.orgview') || '{}')); } catch (e) {}
+const day = iso => iso ? new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+const introName = o => { const p = o.introduced_by_id && person(o.introduced_by_id); return p ? M.fullName(p) : (o.introduced_by || ''); };
 export function orgsPage(main) {
   const count = id => state.people.filter(p => p.org_id === id).length;
+  const SORTS = { name: o => (o.name || '').toLowerCase(), kind: o => kindName(o.kind).toLowerCase(), city: o => (o.city || '').toLowerCase(), intro: o => introName(o).toLowerCase(), added: o => o.created_at || '', people: o => count(o.id) };
+  const FIRST = { name: 1, kind: 1, city: 1, intro: 1, added: -1, people: -1 };
+  const sorted = () => { const get = SORTS[oview.sort] || SORTS.name, d = oview.dir === -1 ? -1 : 1;
+    return [...state.orgs].sort((a, b) => { const x = get(a), y = get(b); if (typeof x === 'string' && !x !== !y) return x ? -1 : 1; return (x < y ? -1 : x > y ? 1 : 0) * d || (a.name || '').localeCompare(b.name || ''); }); };
+  const th = (k, label, cls = '') => `<th class="sortable ${cls} ${oview.sort === k ? 'on' : ''}" data-sort="${k}" title="Sort by ${label.toLowerCase()}">${label}<span class="arrow">${oview.sort === k ? (oview.dir === -1 ? '↓' : '↑') : ''}</span></th>`;
   main.innerHTML = `
     <div class="head"><div><h1>Organizations</h1><p>Boutiques, manufacturers, consultancies and other businesses. Open one to see its details, its people and what has happened with them.</p></div>
       <button class="btn primary" id="add"><i data-ic="make"></i>Add an organization</button></div>
-    ${state.orgs.length ? `<table class="table ptable"><thead><tr><th>Name</th><th>Kind</th><th class="opt">City</th><th class="opt">Website</th><th>People</th></tr></thead><tbody>${[...state.orgs].sort((a, b) => a.name.localeCompare(b.name)).map(o => `<tr data-id="${o.id}"><td class="name">${esc(o.name || 'No name')}</td><td><span class="chip type">${esc(kindName(o.kind))}</span></td><td class="opt">${esc(o.city)}</td><td class="opt">${esc(o.website)}</td><td>${count(o.id)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">No organizations yet.</div>`}`;
+    <div id="olist"></div>`;
+  const draw = () => { $('#olist', main).innerHTML = state.orgs.length ? `<table class="table ptable"><thead><tr>${th('name', 'Name')}${th('kind', 'Kind')}${th('city', 'City', 'opt')}<th class="opt">Website</th>${th('intro', 'Introduced by', 'opt')}${th('added', 'Added', 'opt')}${th('people', 'People')}</tr></thead><tbody>${sorted().map(o => `<tr data-id="${o.id}"><td class="name">${esc(o.name || 'No name')}</td><td><span class="chip type">${esc(kindName(o.kind))}</span></td><td class="opt">${esc(o.city)}</td><td class="opt">${esc(o.website)}</td><td class="opt">${esc(introName(o))}</td><td class="opt when">${esc(day(o.created_at))}</td><td>${count(o.id)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">No organizations yet.</div>`; };
+  draw();
   $('#add', main).onclick = () => newOrg();
-  const t = $('tbody', main); if (t) t.onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/o/' + tr.dataset.id; };
+  $('#olist', main).onclick = e => { const h = e.target.closest('th[data-sort]');
+    if (h) { const k = h.dataset.sort; oview.dir = oview.sort === k ? -oview.dir : FIRST[k]; oview.sort = k; try { localStorage.setItem('ftc.orgview', JSON.stringify(oview)); } catch (er) {} draw(); return; }
+    const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/o/' + tr.dataset.id; };
 }
 
 /* add an organization: every detail at once, and the people who work there */
@@ -29,11 +43,13 @@ export function newOrg() {
     <div class="grid2"><label class="field"><span>Website</span><input class="input" id="w" placeholder="example.com"></label><label class="field"><span>Instagram</span><input class="input" id="ig" placeholder="@handle"></label></div>
     <div class="grid2"><label class="field"><span>Email</span><input class="input" id="e" type="email"></label><label class="field"><span>Phone</span><input class="input" id="ph" type="tel"></label></div>
     <div class="grid2"><label class="field"><span>City</span><input class="input" id="c"></label><label class="field"><span>Address</span><textarea class="input" id="a" rows="2"></textarea></label></div>
+    <div class="field"><span>Introduced by</span><div id="intro"></div></div>
     <div class="field"><span>People who work there</span><div id="ppl"></div><p class="small muted">Pick people already in FT Comms. Someone who belongs to another organization moves to this one.</p></div>
     <label class="field"><span>Notes</span><textarea class="input" id="no" rows="4"></textarea></label>
     <div class="row end"><button class="btn ghost" id="cancel">Cancel</button><button class="btn primary" id="go">Add</button></div></div>`);
   m.el.classList.add('roomy');
   setTimeout(() => $('#n', m.el).focus(), 30);
+  const intro = introField($('#intro', m.el));
   // the people picker: chips with ×, type a name and pick it from the list
   const labels = introLabels(), picked = [], box = $('#ppl', m.el), dl = 'pl' + Math.random().toString(36).slice(2, 8);
   const draw = () => {
@@ -55,13 +71,13 @@ export function newOrg() {
     if (dup && !await confirmBox(`${dup.name} is already in FT Comms. Add another one with the same name?`, 'Add anyway')) return;
     going = true;
     try {
-      const o = await create('orgs', { name, kind: $('#k', m.el).value, website: v('#w'), instagram: v('#ig').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/$/, ''), email, phone: M.normPhone(v('#ph')), city: v('#c'), address: v('#a'), notes: v('#no') });
+      const o = await create('orgs', { name, kind: $('#k', m.el).value, website: v('#w'), instagram: v('#ig').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/$/, ''), email, phone: M.normPhone(v('#ph')), city: v('#c'), address: v('#a'), notes: v('#no'), ...intro.value() });
       for (const id of picked) await update('people', id, { org_id: o.id });
       m.close(); location.hash = '#/o/' + o.id;
     } catch (er) { going = false; toast('Couldn’t add it: ' + er.message, 'error'); }
   };
   $('#go', m.el).onclick = go;
-  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.closest('.chipbox')) go(); };
+  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.closest('.chipbox') && !e.target.closest('#intro')) go(); };
 }
 
 /* one organization: its details, the people there, and everything that has happened with any of them */
@@ -85,6 +101,7 @@ export async function orgPage(main, id) {
           <div class="grid2"><label class="field"><span>Email</span><input class="input" data-f="email" type="email" value="${esc(o.email || '')}"></label>
             <label class="field"><span>Phone</span><input class="input" data-f="phone" type="tel" value="${esc(M.fmtPhone(o.phone || ''))}"></label></div>
           <div id="open" class="row"></div>
+          <div class="field"><span>Introduced by</span><div id="intro"></div></div>
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="14">${esc(o.notes)}</textarea></label>
         </div></div>
       </div>
@@ -99,6 +116,7 @@ export async function orgPage(main, id) {
   const who = () => { const l = here();
     $('#who', main).innerHTML = l.length ? `<table class="table ptable"><tbody>${l.map(p => `<tr data-id="${p.id}"><td class="name">${esc(M.fullName(p))}${p.title ? `<div class="detail">${esc(p.title)}</div>` : ''}</td><td>${esc((p.emails || [])[0] || M.fmtPhone((p.phones || [])[0]))}</td><td class="when">${esc(M.ago(p.last_contact_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small">Nobody is linked to this organization yet. Add a person here, or pick it as the organization on a person’s page.</p>`; };
   head(); who();
+  introField($('#intro', main), { introduced_by_id: o.introduced_by_id, introduced_by: o.introduced_by }, async v => { try { await update('orgs', id, v); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } });
   $$('[data-f]', main).forEach(inp => inp.onchange = async () => { let v = inp.value.trim(); const f = inp.dataset.f;
     if (f === 'name' && !v) { inp.value = org(id).name; return toast('Give it a name.', 'error'); }
     if (f === 'email') { v = M.normEmail(v); if (v && !M.okEmail(v)) return toast('That email doesn’t look right.', 'error'); }

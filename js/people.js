@@ -197,7 +197,7 @@ export async function personPage(main, id) {
           <label class="field"><span>Address</span><textarea class="input" data-f="address" rows="3" style="min-height:0">${esc(p.address || '')}</textarea></label>
           <div class="field"><span>Tags</span><div id="tags"></div></div>
           <div class="field"><span>Introduced by</span><div id="intro"></div></div>
-          ${(() => { const kids = state.people.filter(x => x.introduced_by_id === p.id); return kids.length ? `<div class="field"><span>Introduced by ${esc(p.first_name || M.fullName(p))}</span><div class="chips">${kids.map(x => `<a class="chip grey" href="#/p/${x.id}">${esc(M.fullName(x))}</a>`).join('')}</div></div>` : ''; })()}
+          ${(() => { const kids = state.people.filter(x => x.introduced_by_id === p.id), orgs = state.orgs.filter(x => x.introduced_by_id === p.id); return kids.length || orgs.length ? `<div class="field"><span>Introduced by ${esc(p.first_name || M.fullName(p))}</span><div class="chips">${kids.map(x => `<a class="chip grey" href="#/p/${x.id}">${esc(M.fullName(x))}</a>`).join('')}${orgs.map(x => `<a class="chip type" href="#/o/${x.id}">${esc(x.name)}</a>`).join('')}</div></div>` : ''; })()}
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="3">${esc(p.notes)}</textarea></label>
         </div></div>
         <div class="panel"><h3>Marketing</h3><p class="small muted">Only tick these when the person has agreed. Marketing email is sent only to people with the first box ticked.</p>
