@@ -163,7 +163,7 @@ export function newPerson(orgId) {
     } catch (er) { going = false; toast('Couldn’t add them: ' + er.message, 'error'); }
   };
   $('#go', m.el).onclick = go;
-  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !e.target.closest('.chipbox')) go(); };
+  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !e.target.closest('.chipbox') && !e.target.closest('#intro')) go(); };
 }
 
 /* what came with a person from another system (kept as it was exported), as a small panel */
