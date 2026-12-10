@@ -28,6 +28,10 @@ sign-in, the same look.
   `ftc-shopify`; `ftc_shopify_ingest` matches people by Shopify id, then email, then phone). Shopify stays the source
   of truth for orders; FT Comms for people. The only thing written to Shopify is an unsubscribe. Env:
   `FT_SHOPIFY_CLIENT_ID`, `FT_SHOPIFY_CLIENT_SECRET` (shared variables in Vercel, linked to this project), `FT_SHOPIFY_SHOP` (optional).
+- **Two people at once**: people, organizations and timeline entries come in live (`listen` in `js/db.js`; `ftc_orgs`
+  is in the realtime publication too). Open pages follow other people's saves except in the field being typed in, and
+  ask before replacing a field someone else changed meanwhile (`js/live.js`). Tags, emails and phones are changed by
+  adding and removing single items (`ftc_person_list`), never by writing the whole list.
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
 - **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/home.js` (Home: follow-ups due this week), `js/db.js` (database),

@@ -1,6 +1,7 @@
 // People: the list (search, filter by tag or saved segment, pick people to email or tag) and one person's page
 // (their details, how to reach them, what they agreed to, and everything that has happened with them).
-import { state, person, org, segment, create, update, remove, timeline, addEntry, updateEntry, removeEntry } from './db.js';
+import { state, person, org, segment, create, update, remove, timeline, addEntry, updateEntry, removeEntry, listPerson, entry } from './db.js';
+import { setLive, liveForm, okToReplace, isTyping } from './live.js';
 import { richEditor, entryBody, asHtml } from './rich.js';
 import { $, $$, esc, toast, modal, confirmBox, promptBox } from './ui.js';
 import * as M from './model.js';
@@ -111,7 +112,7 @@ export function peoplePage(main) {
     const m = modal(`<h3>Add a tag to ${picked.size} ${picked.size === 1 ? 'person' : 'people'}</h3><div id="tb"></div><div class="row end" style="margin-top:16px"><button class="btn primary" id="go">Add</button></div>`);
     const add = []; tagBox($('#tb', m.el), add, tags, () => {});
     $('#go', m.el).onclick = async () => { if (!add.length) return m.close();
-      try { for (const id of picked) { const p = person(id); await update('people', id, { tags: [...new Set([...(p.tags || []), ...add])] }); } toast('Tagged.'); } catch (er) { toast('Couldn’t tag everyone: ' + er.message, 'error'); }
+      try { for (const id of picked) await listPerson(id, 'tags', add, []); toast('Tagged.'); } catch (er) { toast('Couldn’t tag everyone: ' + er.message, 'error'); }
       m.close(); peoplePage(main); };
   };
   $('#bMail', main).onclick = async () => {
@@ -179,7 +180,7 @@ function came(p) {
 export async function personPage(main, id) {
   const p = person(id);
   if (!p) { main.innerHTML = `<a class="backlink" href="#/people"><i data-ic="back"></i>People</a><div class="empty">This person isn’t in the registry any more.</div>`; return; }
-  const save = async patch => { try { await update('people', id, patch); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } };
+  const save = async patch => { try { await update('people', id, patch); return true; } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); return false; } };
   main.innerHTML = `
     <a class="backlink" href="#/people"><i data-ic="back"></i>People</a>
     <div class="head"><div class="grow"><h1 id="nm">${esc(M.fullName(p))}</h1><p id="sub"></p></div>
@@ -193,11 +194,11 @@ export async function personPage(main, id) {
           <label class="field"><span>Emails</span><input class="input" id="emails" value="${esc((p.emails || []).join(', '))}" placeholder="Separate several with commas"></label>
           <label class="field"><span>Phone numbers</span><input class="input" id="phones" value="${esc((p.phones || []).map(M.fmtPhone).join(', '))}" placeholder="Separate several with commas"></label>
           <div class="grid2"><label class="field"><span>City</span><input class="input" data-f="city" value="${esc(p.city)}"></label>
-            <label class="field"><span>Follow up on</span><input class="input" id="fu" type="date" value="${esc(p.follow_up || '')}"></label></div>
+            <label class="field"><span>Follow up on</span><input class="input" data-f="follow_up" type="date" value="${esc(p.follow_up || '')}"></label></div>
           <label class="field"><span>Address</span><textarea class="input" data-f="address" rows="3" style="min-height:0">${esc(p.address || '')}</textarea></label>
           <div class="field"><span>Tags</span><div id="tags"></div></div>
           <div class="field"><span>Introduced by</span><div id="intro"></div></div>
-          ${(() => { const kids = state.people.filter(x => x.introduced_by_id === p.id), orgs = state.orgs.filter(x => x.introduced_by_id === p.id); return kids.length || orgs.length ? `<div class="field"><span>Introduced by ${esc(p.first_name || M.fullName(p))}</span><div class="chips">${kids.map(x => `<a class="chip grey" href="#/p/${x.id}">${esc(M.fullName(x))}</a>`).join('')}${orgs.map(x => `<a class="chip type" href="#/o/${x.id}">${esc(x.name)}</a>`).join('')}</div></div>` : ''; })()}
+          <div id="introduced">${(() => { const kids = state.people.filter(x => x.introduced_by_id === p.id), orgs = state.orgs.filter(x => x.introduced_by_id === p.id); return kids.length || orgs.length ? `<div class="field"><span>Introduced by ${esc(p.first_name || M.fullName(p))}</span><div class="chips">${kids.map(x => `<a class="chip grey" href="#/p/${x.id}">${esc(M.fullName(x))}</a>`).join('')}${orgs.map(x => `<a class="chip type" href="#/o/${x.id}">${esc(x.name)}</a>`).join('')}</div></div>` : ''; })()}</div>
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="3">${esc(p.notes)}</textarea></label>
         </div></div>
         <div class="panel"><h3>Marketing</h3><p class="small muted">Only tick these when the person has agreed. Marketing email is sent only to people with the first box ticked.</p>
@@ -212,21 +213,49 @@ export async function personPage(main, id) {
     $('#sub', main).textContent = [q.title, o && o.name, q.city, q.follow_up ? 'Follow up: ' + new Date(q.follow_up + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : '', 'Last contact: ' + M.ago(q.last_contact_at).toLowerCase(), q.source !== 'manual' ? 'Source: ' + q.source : ''].filter(Boolean).join(' · ');
     $('#cnote', main).textContent = q.unsubscribed_at ? `Unsubscribed on ${new Date(q.unsubscribed_at).toLocaleDateString()}.` : q.email_ok && q.email_ok_at ? `Agreed to email on ${new Date(q.email_ok_at).toLocaleDateString()}.` : ''; };
   head();
-  $$('[data-f]', main).forEach(inp => inp.onchange = async () => { await save({ [inp.dataset.f]: inp.value.trim() }); head(); });
+  const now = () => person(id) || p;
+  // the plain fields: each saves on its own, follows other people's saves, and asks before replacing a change made meanwhile
+  const form = liveForm(main, { row: now, save: async (f, v) => { const ok = await save({ [f]: f === 'follow_up' ? (v || null) : v }); if (f === 'follow_up') refreshCount(); head(); return ok; } });
+  // emails, phones and tags save as "add these, remove those", so two people changing them at once both keep theirs
+  const base = { emails: [...(p.emails || [])], phones: [...(p.phones || [])], tags: [...(p.tags || [])] };
+  const saveList = async (col, next) => { const add = next.filter(x => !base[col].includes(x)), rm = base[col].filter(x => !next.includes(x));
+    if (!add.length && !rm.length) return now()[col] || [];
+    try { const r = await listPerson(id, col, add, rm); base[col] = [...(r[col] || [])]; return base[col]; } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); return null; } };
   $('#emails', main).onchange = async e => { const l = M.list(e.target.value, M.normEmail), bad = l.find(x => !M.okEmail(x));
     if (bad) return toast(`“${bad}” doesn’t look like an email address.`, 'error');
     const dup = state.people.find(x => x.id !== id && l.some(a => (x.emails || []).includes(a))); if (dup) toast(`${M.fullName(dup)} has the same email. They may be the same person.`);
-    await save({ emails: l }); head(); };
-  $('#phones', main).onchange = async e => { const l = M.list(e.target.value, M.normPhone); await save({ phones: l }); e.target.value = l.map(M.fmtPhone).join(', '); head(); };
-  $('#fu', main).onchange = async e => { await save({ follow_up: e.target.value || null }); refreshCount(); head(); };
+    const r = await saveList('emails', l); if (r) e.target.value = r.join(', '); head(); };
+  $('#phones', main).onchange = async e => { const r = await saveList('phones', M.list(e.target.value, M.normPhone)); if (r) e.target.value = r.map(M.fmtPhone).join(', '); head(); };
+  let orgBase = p.org_id || '';
   $('#org', main).onchange = async e => { let v = e.target.value;
-    if (v === '+') { const name = await promptBox('Name of the organization', { yes: 'Add' }); if (!name || !name.trim()) { e.target.value = p.org_id || ''; return; }
+    if (v === '+') { const name = await promptBox('Name of the organization', { yes: 'Add' }); if (!name || !name.trim()) { e.target.value = now().org_id || ''; return; }
       try { const o = await create('orgs', { name: name.trim() }); v = o.id; e.target.insertBefore(new Option(o.name, o.id), e.target.lastElementChild); e.target.value = v; } catch (er) { return toast('Couldn’t add it: ' + er.message, 'error'); } }
-    await save({ org_id: v || null }); head(); };
-  tagBox($('#tags', main), [...(p.tags || [])], M.allTags(state.people), v => save({ tags: [...v] }));
-  introField($('#intro', main), p, v => save(v));
+    const remote = now().org_id || '', nameOf = x => (org(x) || {}).name || 'none';
+    if (!await okToReplace('the organization', nameOf(orgBase), nameOf(remote), nameOf(v))) { e.target.value = remote; orgBase = remote; return; }
+    await save({ org_id: v || null }); orgBase = v; head(); };
+  const drawTags = () => tagBox($('#tags', main), [...(now().tags || [])], M.allTags(state.people), v => saveList('tags', [...v]));
+  const drawIntro = () => introField($('#intro', main), now(), v => save(v));
+  drawTags(); drawIntro();
   $('#eok', main).onchange = async e => { await save(e.target.checked ? { email_ok: true, email_ok_at: new Date().toISOString(), unsubscribed_at: null } : { email_ok: false }); head(); };
   $('#sok', main).onchange = async e => { await save({ sms_ok: e.target.checked, sms_ok_at: e.target.checked ? new Date().toISOString() : null }); };
+  // someone else saved: bring everything on screen up to date, except what's being typed in
+  const refresh = () => { const q = person(id); if (!q) { toast('Someone else deleted this person.'); location.hash = '#/people'; return; }
+    form.refresh();
+    const em = $('#emails', main), ph = $('#phones', main), os = $('#org', main);
+    if (!isTyping(em)) { em.value = (q.emails || []).join(', '); base.emails = [...(q.emails || [])]; }
+    if (!isTyping(ph)) { ph.value = (q.phones || []).map(M.fmtPhone).join(', '); base.phones = [...(q.phones || [])]; }
+    if (!isTyping($('#tags', main))) { base.tags = [...(q.tags || [])]; drawTags(); }
+    if (!isTyping($('#intro', main))) drawIntro();
+    if (!isTyping(os)) { if (q.org_id && !os.querySelector(`option[value="${q.org_id}"]`)) { const o = org(q.org_id); if (o) os.insertBefore(new Option(o.name, o.id), os.lastElementChild); } os.value = q.org_id || ''; orgBase = q.org_id || ''; }
+    $('#eok', main).checked = !!(q.email_ok && !q.unsubscribed_at); $('#sok', main).checked = !!q.sms_ok;
+    head(); };
+  let tlT = 0;
+  setLive((table, ev, row) => {
+    if (!main.isConnected) return;
+    if (table === 'ftc_people' && row.id === id) refresh();
+    else if (table === 'ftc_orgs') head();
+    else if (table === 'ftc_timeline' && (ev === 'DELETE' || row.person_id === id)) { clearTimeout(tlT); tlT = setTimeout(() => { drawTl(); head(); }, 250); }
+  });
   $('#mail', main).onclick = async () => { if (!(person(id).emails || []).length) return toast('Add an email address first.', 'error');
     try { const em = await create('emails', { kind: 'direct', to_ids: [id] }); location.hash = '#/email/' + em.id; } catch (er) { toast('Couldn’t start the email: ' + er.message, 'error'); } };
   $('#del', main).onclick = async () => { if (!await confirmBox(`Delete ${M.fullName(person(id))} and their whole timeline? This can’t be undone.`, 'Delete', true)) return;
@@ -274,6 +303,10 @@ function entryBox(personId, r, done) {
     if (!plain) { if (isNew) return m.close(); return toast('There’s nothing written. To get rid of the entry, use × in the timeline.', 'error'); }
     const atV = $('#at', m.el).value, at = atV ? new Date(atV).toISOString() : new Date().toISOString();
     const row = { kind: k, at, summary: plain.split('\n')[0].replace(/^• /, '').slice(0, 90), body: html, meta: { ...(r.meta || {}), rich: true } };
+    if (!isNew) { let cur = null; try { cur = await entry(r.id); } catch (er) {}
+      if (!cur) { toast('Someone else removed this entry while you were editing it.', 'error'); m.close(); done(); return; }
+      if ((cur.body || '') !== (r.body || '') || cur.kind !== r.kind) {
+        if (!await confirmBox('Someone else changed this entry while you were editing it. Replace their version with yours?', 'Use mine')) return; } }
     try { isNew ? await addEntry({ person_id: personId, ...row }) : await updateEntry(r.id, row); m.close(); done(); }
     catch (er) { toast('Couldn’t save: ' + er.message, 'error'); }
   };

@@ -6,6 +6,7 @@ import { BUILD } from './build.js';
 import { $, $$ } from './ui.js';
 import { peoplePage, personPage } from './people.js';
 import { homePage, refreshCount } from './home.js';
+import { setLive, liveChange } from './live.js';
 import { orgsPage, orgPage, segmentsPage, segmentPage, messagesPage, settingsPage } from './pages.js';
 import { emailPage, composePage } from './email.js';
 import { importPage } from './importer.js';
@@ -48,7 +49,7 @@ async function start() {
   started = true;
   $('#gate').hidden = true; $('#app').hidden = false;
   $('#meName').textContent = state.me.name || state.me.email; $('#meRole').textContent = state.me.role === 'admin' ? 'Admin' : 'Creator'; $('#build').textContent = 'Build ' + BUILD;
-  listen(other); route();
+  listen((table, ev, row) => { liveChange(table, ev, row); if (table !== 'ftc_timeline') other(); }); route();
 }
 sb.auth.onAuthStateChange((evn, session) => {
   if (evn === 'PASSWORD_RECOVERY') { $('#app').hidden = true; $('#gate').hidden = false; setMode('newpw'); return; }
@@ -84,7 +85,7 @@ export async function route() {
   document.body.classList.remove('drawer');
   for (const [re, name, draw] of PAGES) { const m = re.exec(path); if (!m) continue;
     current = name; $$('#nav a[data-r], #tabbar a[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === name));
-    main.onclick = null; main.scrollTop = 0; scrollTo(0, 0); draw(m); drawIcons(main); refreshCount(); return; }
+    main.onclick = null; setLive(null); main.scrollTop = 0; scrollTo(0, 0); draw(m); drawIcons(main); refreshCount(); return; }
   location.hash = '#/';
 }
 addEventListener('hashchange', route);
@@ -95,5 +96,5 @@ $('#scrim').onclick = () => document.body.classList.remove('drawer');
 let againT = 0;
 function other() {
   clearTimeout(againT);
-  againT = setTimeout(() => { const a = document.activeElement; if ($('.modal-wrap, .ctx, .cfm') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return; if (/^#\/?(people)?$/.test(location.hash || '#/')) route(); else refreshCount(); }, 400);
+  againT = setTimeout(() => { const a = document.activeElement; if ($('.modal-wrap, .ctx, .cfm') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return; if (/^#\/?(people|orgs)?$/.test(location.hash || '#/')) route(); else refreshCount(); }, 400);
 }

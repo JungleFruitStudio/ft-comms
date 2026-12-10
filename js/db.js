@@ -103,13 +103,26 @@ export const updateEntry = (id, patch) => w(async () => { const { data, error } 
 export const removeEntry = id => w(async () => { const { error } = await sb.from('ftc_timeline').delete().eq('id', id); if (error) fail(error); });
 
 /* ---------- other people's changes ---------- */
+// people, organizations and timeline entries, as anyone saves them. on(table, event, row) runs after the change is in
+// state; a person or organization change that is already here (one's own save) is skipped.
 export function listen(on) {
-  sb.channel('ftc-live').on('postgres_changes', { event: '*', schema: 'public', table: 'ftc_people' }, ev => {
-    if (ev.eventType === 'DELETE') { if (person(ev.old.id)) { drop('people', ev.old.id); on(); } return; }
-    const known = person(ev.new.id); if (known && known.updated_at === ev.new.updated_at) return;   // mine, already here
-    keep('people', ev.new); on();
-  }).subscribe();
+  const kept = (list, table, find) => ev => {
+    if (ev.eventType === 'DELETE') { if (find(ev.old.id)) { drop(list, ev.old.id); on(table, 'DELETE', ev.old); } return; }
+    const known = find(ev.new.id); if (known && known.updated_at === ev.new.updated_at) return;   // mine, already here
+    keep(list, ev.new); on(table, ev.eventType, ev.new);
+  };
+  sb.channel('ftc-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ftc_people' }, kept('people', 'ftc_people', person))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ftc_orgs' }, kept('orgs', 'ftc_orgs', org))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ftc_timeline' }, ev => on('ftc_timeline', ev.eventType, ev.eventType === 'DELETE' ? ev.old : ev.new))
+    .subscribe();
 }
+// add and remove single items of a person's tags, emails or phones (so two people editing at once both keep theirs)
+export const listPerson = (id, col, add, rm) => w(async () => {
+  const { data, error } = await sb.rpc('ftc_person_list', { p_id: id, p_col: col, p_add: add || [], p_remove: rm || [] }); if (error) fail(error);
+  return keep('people', data);
+});
+export async function entry(id) { const { data, error } = await sb.from('ftc_timeline').select('*').eq('id', id).maybeSingle(); if (error) fail(error); return data; }
 
 /* ---------- the server (sending email) ---------- */
 export async function api(path, body) {
