@@ -9,7 +9,7 @@ sign-in, the same look.
 - **Database**: the `ftc_*` tables in Foreign Tongues' own Supabase project (`ctmvkumkqlspyenbnnkn`; from Claude,
   use the "FT Supabase" connector, never the Jungle Fruit one). Set up by the migration `ft_comms_setup`.
   - `ftc_people` (names, `emails[]`, `phones[]`, `tags[]`, marketing consent, `last_contact_at`), `ftc_orgs`,
-    `ftc_timeline` (everything that happened with a person: notes, emails, texts, calls, meetings, orders; an order's full detail is in `meta`), `ftc_segments` (saved
+    `ftc_timeline` (everything that happened with a person: notes, emails, texts, calls, meetings, orders; an order's full detail is in `meta`; a note, call, meeting or text written in the formatting editor keeps cleaned-up HTML in `body` and has `meta.rich`, see `js/rich.js`), `ftc_segments` (saved
     filters; `rules` is read by `js/model.js` `matches`), `ftc_emails` (drafts and sent), `ftc_settings` (sender),
     `ftc_private` (the unsubscribe secret; nobody can read it through the API).
   - `ftc_people.ext` keeps what came with a person from another system as it was exported (`ext.squarespace`).
