@@ -27,6 +27,26 @@ export function tagBox(el, values, suggestions, onChange, placeholder = 'Add a t
   draw();
 }
 
+/* "Introduced by": pick someone in the registry (they're linked) or type any name (kept as text) */
+function introLabels(exceptId) {
+  const seen = new Map();
+  for (const q of state.people) { if (q.id === exceptId) continue; const o = org(q.org_id); let l = M.fullName(q) + (o ? ' · ' + o.name : '');
+    if (seen.has(l)) l += ' · ' + ((q.emails || [])[0] || M.fmtPhone((q.phones || [])[0]) || q.id.slice(0, 4)); seen.set(l, q.id); }
+  return seen;
+}
+export function introField(el, p = {}, onChange) {
+  const labels = introLabels(p.id), id = 'il' + Math.random().toString(36).slice(2, 8);
+  const linked = p.introduced_by_id && person(p.introduced_by_id);
+  const start = linked ? [...labels].find(([, v]) => v === linked.id)?.[0] || M.fullName(linked) : (p.introduced_by || '');
+  el.innerHTML = `<input class="input" list="${id}" value="${esc(start)}" placeholder="Pick someone or type a name"><datalist id="${id}">${[...labels.keys()].sort((a, b) => a.localeCompare(b)).map(l => `<option value="${esc(l)}">`).join('')}</datalist><div class="small intro-link"></div>`;
+  const inp = $('input', el), note = $('.intro-link', el);
+  const value = () => { const v = inp.value.trim(), hit = labels.get(v); return hit ? { introduced_by_id: hit, introduced_by: null } : { introduced_by_id: null, introduced_by: v || null }; };
+  const show = () => { const v = value(); note.innerHTML = v.introduced_by_id ? `<a class="link" href="#/p/${v.introduced_by_id}">Open their page</a>` : v.introduced_by ? '<span class="muted">Not in the registry, so it’s kept as a name.</span>' : ''; };
+  show();
+  inp.onchange = () => { show(); onChange && onChange(value()); };
+  return { value };
+}
+
 /* ---------------- the list ---------------- */
 function shown() {
   const q = view.q.trim().toLowerCase(), seg = view.seg && segment(view.seg);
@@ -35,7 +55,8 @@ function shown() {
     if (seg && !M.matches(p, seg.rules, orgOf)) return false;
     if (!q) return true;
     const o = org(p.org_id);
-    return [M.fullName(p), p.title, p.city, o && o.name, ...(p.emails || []), ...(p.phones || []), ...(p.tags || [])].join(' ').toLowerCase().includes(q) || (/\d{4,}/.test(q.replace(/\D/g, '')) && (p.phones || []).some(n => n.includes(q.replace(/\D/g, ''))));
+    const by = p.introduced_by_id && person(p.introduced_by_id);
+    return [M.fullName(p), p.title, p.city, o && o.name, by ? M.fullName(by) : p.introduced_by, ...(p.emails || []), ...(p.phones || []), ...(p.tags || [])].join(' ').toLowerCase().includes(q) || (/\d{4,}/.test(q.replace(/\D/g, '')) && (p.phones || []).some(n => n.includes(q.replace(/\D/g, ''))));
   }).sort(sorter());
 }
 // how the list is ordered: by a column, either way (click a column's heading to change it)
@@ -107,6 +128,7 @@ export function newPerson(orgId) {
     <label class="field" id="newOrgF" hidden><span>Name of the new organization</span><input class="input" id="newOrg"></label>
     <div class="grid2"><label class="field"><span>Emails</span><input class="input" id="e" placeholder="Separate several with commas"></label><label class="field"><span>Phone numbers</span><input class="input" id="ph" type="tel" placeholder="Separate several with commas"></label></div>
     <div class="field"><span>Tags</span><div id="tags"></div></div>
+    <div class="field"><span>Introduced by</span><div id="intro"></div></div>
     <div class="grid2"><label class="field"><span>City</span><input class="input" id="city"></label><label class="field"><span>Follow up on</span><input class="input" id="fu" type="date"></label></div>
     <label class="field"><span>Address</span><textarea class="input" id="addr" rows="2"></textarea></label>
     <label class="field"><span>Notes</span><textarea class="input" id="notes" rows="3"></textarea></label>
@@ -116,6 +138,7 @@ export function newPerson(orgId) {
   m.el.classList.add('roomy');
   setTimeout(() => $('#f', m.el).focus(), 30);
   const tags = []; tagBox($('#tags', m.el), tags, M.allTags(state.people), () => {});
+  const intro = introField($('#intro', m.el));
   const orgSel = $('#org', m.el);
   orgSel.onchange = () => { const nw = orgSel.value === '+'; $('#newOrgF', m.el).hidden = !nw; if (nw) $('#newOrg', m.el).focus(); };
   $('#no', m.el).onclick = () => m.close();
@@ -134,7 +157,7 @@ export function newPerson(orgId) {
       let org_id = orgSel.value || null;
       if (org_id === '+') { const name = v('#newOrg'), had = state.orgs.find(o => o.name.toLowerCase() === name.toLowerCase()); org_id = had ? had.id : (await create('orgs', { name })).id; }
       const now = new Date().toISOString(), eok = $('#eok', m.el).checked, sok = $('#sok', m.el).checked;
-      const p = await create('people', { first_name: first, last_name: last, emails, phones, org_id, title: v('#title'), city: v('#city'), follow_up: $('#fu', m.el).value || null, address: v('#addr'), notes: v('#notes'), tags: [...tags],
+      const p = await create('people', { first_name: first, last_name: last, emails, phones, org_id, title: v('#title'), city: v('#city'), follow_up: $('#fu', m.el).value || null, ...intro.value(), address: v('#addr'), notes: v('#notes'), tags: [...tags],
         email_ok: eok, email_ok_at: eok ? now : null, sms_ok: sok, sms_ok_at: sok ? now : null });
       m.close(); location.hash = '#/p/' + p.id;
     } catch (er) { going = false; toast('Couldn’t add them: ' + er.message, 'error'); }
@@ -173,6 +196,8 @@ export async function personPage(main, id) {
             <label class="field"><span>Follow up on</span><input class="input" id="fu" type="date" value="${esc(p.follow_up || '')}"></label></div>
           <label class="field"><span>Address</span><textarea class="input" data-f="address" rows="3" style="min-height:0">${esc(p.address || '')}</textarea></label>
           <div class="field"><span>Tags</span><div id="tags"></div></div>
+          <div class="field"><span>Introduced by</span><div id="intro"></div></div>
+          ${(() => { const kids = state.people.filter(x => x.introduced_by_id === p.id); return kids.length ? `<div class="field"><span>Introduced by ${esc(p.first_name || M.fullName(p))}</span><div class="chips">${kids.map(x => `<a class="chip grey" href="#/p/${x.id}">${esc(M.fullName(x))}</a>`).join('')}</div></div>` : ''; })()}
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="3">${esc(p.notes)}</textarea></label>
         </div></div>
         <div class="panel"><h3>Marketing</h3><p class="small muted">Only tick these when the person has agreed. Marketing email is sent only to people with the first box ticked.</p>
@@ -199,6 +224,7 @@ export async function personPage(main, id) {
       try { const o = await create('orgs', { name: name.trim() }); v = o.id; e.target.insertBefore(new Option(o.name, o.id), e.target.lastElementChild); e.target.value = v; } catch (er) { return toast('Couldn’t add it: ' + er.message, 'error'); } }
     await save({ org_id: v || null }); head(); };
   tagBox($('#tags', main), [...(p.tags || [])], M.allTags(state.people), v => save({ tags: [...v] }));
+  introField($('#intro', main), p, v => save(v));
   $('#eok', main).onchange = async e => { await save(e.target.checked ? { email_ok: true, email_ok_at: new Date().toISOString(), unsubscribed_at: null } : { email_ok: false }); head(); };
   $('#sok', main).onchange = async e => { await save({ sms_ok: e.target.checked, sms_ok_at: e.target.checked ? new Date().toISOString() : null }); };
   $('#mail', main).onclick = async () => { if (!(person(id).emails || []).length) return toast('Add an email address first.', 'error');

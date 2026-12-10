@@ -492,3 +492,7 @@ textarea.input { resize: vertical; min-height: 90px; line-height: 1.5; }
 .fu-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .fu-row.late .fu-name { color: var(--red); }
 @media (max-width: 860px) { .fu-row { grid-template-columns: 1fr; gap: 8px; } .fu-acts { justify-content: flex-start; } }
+
+.intro-link { margin-top: 4px; min-height: 0; }
+.intro-link:empty { display: none; }
+a.chip { text-decoration: none; }
