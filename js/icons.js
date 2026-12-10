@@ -2,6 +2,7 @@
 const svg = body => `<svg class="ico" viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  home: svg('<path d="M2.5 7.5L8 3l5.5 4.5V13.5h-11z"/><path d="M6.5 13.5v-3.5h3v3.5"/>'),
   people: svg('<circle cx="8" cy="5.5" r="2.8"/><path d="M2.8 13.5c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4"/>'),
   orgs: svg('<rect x="2.5" y="2.5" width="5" height="11" rx=".8"/><rect x="9" y="6.5" width="4.5" height="7" rx=".8"/>'),
   segments: svg('<circle cx="6" cy="8" r="3.8"/><circle cx="10" cy="8" r="3.8"/>'),

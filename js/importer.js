@@ -66,7 +66,7 @@ function mapStep(main, rows) {
         // someone already here: add what's missing, keep what's there; never tick consent for a person who unsubscribed
         const give = r.email_ok && !k.email_ok && !k.unsubscribed_at;
         return { id: k.id, first_name: k.first_name || r.v.first_name || '', last_name: k.last_name || r.v.last_name || '', emails: [...new Set([...(k.emails || []), ...r.emails])], phones: [...new Set([...(k.phones || []), ...r.phones])], org_id: k.org_id || (o ? o.id : null), title: k.title || r.v.title || '', city: k.city || r.v.city || '', tags: [...new Set([...(k.tags || []), ...r.tags])], ...(give ? { email_ok: true, email_ok_at: now } : {}), ...(r.sms_ok && !k.sms_ok ? { sms_ok: true, sms_ok_at: now } : {}) }; });
-      await savePeople(rows); toast(`Imported ${rows.length} ${rows.length === 1 ? 'person' : 'people'}.`); location.hash = '#/';
+      await savePeople(rows); toast(`Imported ${rows.length} ${rows.length === 1 ? 'person' : 'people'}.`); location.hash = '#/people';
     } catch (er) { toast('The import stopped: ' + er.message + ' Run it again to pick up the rest; nobody is added twice.', 'error'); busy(b, false); }
   };
 }

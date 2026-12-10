@@ -5,6 +5,7 @@ import { drawIcons } from './icons.js';
 import { BUILD } from './build.js';
 import { $, $$ } from './ui.js';
 import { peoplePage, personPage } from './people.js';
+import { homePage, refreshCount } from './home.js';
 import { orgsPage, orgPage, segmentsPage, segmentPage, messagesPage, settingsPage } from './pages.js';
 import { emailPage, composePage } from './email.js';
 import { importPage } from './importer.js';
@@ -63,7 +64,8 @@ writes.on = () => { const n = $('#saveNote'); if (!n) return;
 /* ---------------- pages ---------------- */
 let current = '';
 const PAGES = [
-  [/^$/, 'people', () => peoplePage(main)],
+  [/^$/, 'home', () => homePage(main)],
+  [/^people$/, 'people', () => peoplePage(main)],
   [/^p\/([\w-]+)$/, 'people', m => personPage(main, m[1])],
   [/^orgs$/, 'orgs', () => orgsPage(main)],
   [/^o\/([\w-]+)$/, 'orgs', m => orgPage(main, m[1])],
@@ -82,7 +84,7 @@ export async function route() {
   document.body.classList.remove('drawer');
   for (const [re, name, draw] of PAGES) { const m = re.exec(path); if (!m) continue;
     current = name; $$('#nav a[data-r], #tabbar a[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === name));
-    main.scrollTop = 0; scrollTo(0, 0); draw(m); drawIcons(main); return; }
+    main.onclick = null; main.scrollTop = 0; scrollTo(0, 0); draw(m); drawIcons(main); refreshCount(); return; }
   location.hash = '#/';
 }
 addEventListener('hashchange', route);
@@ -93,5 +95,5 @@ $('#scrim').onclick = () => document.body.classList.remove('drawer');
 let againT = 0;
 function other() {
   clearTimeout(againT);
-  againT = setTimeout(() => { const a = document.activeElement; if ($('.modal-wrap, .ctx, .cfm') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return; if (/^#\/?$/.test(location.hash || '#/')) route(); }, 400);
+  againT = setTimeout(() => { const a = document.activeElement; if ($('.modal-wrap, .ctx, .cfm') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return; if (/^#\/?(people)?$/.test(location.hash || '#/')) route(); else refreshCount(); }, 400);
 }

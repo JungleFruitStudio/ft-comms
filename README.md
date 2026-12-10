@@ -8,7 +8,7 @@ sign-in, the same look.
   `ftc_allowed()` (today: every active FTS member). Only FTS admins can send marketing email or change Settings.
 - **Database**: the `ftc_*` tables in Foreign Tongues' own Supabase project (`ctmvkumkqlspyenbnnkn`; from Claude,
   use the "FT Supabase" connector, never the Jungle Fruit one). Set up by the migration `ft_comms_setup`.
-  - `ftc_people` (names, `emails[]`, `phones[]`, `tags[]`, marketing consent, `last_contact_at`), `ftc_orgs`,
+  - `ftc_people` (names, `emails[]`, `phones[]`, `tags[]`, marketing consent, `last_contact_at`, `follow_up`: the day to get back to them, which puts them on Home that week), `ftc_orgs`,
     `ftc_timeline` (everything that happened with a person: notes, emails, texts, calls, meetings, orders; an order's full detail is in `meta`; a note, call, meeting or text written in the formatting editor keeps cleaned-up HTML in `body` and has `meta.rich`, see `js/rich.js`), `ftc_segments` (saved
     filters; `rules` is read by `js/model.js` `matches`), `ftc_emails` (drafts and sent), `ftc_settings` (sender),
     `ftc_private` (the unsubscribe secret; nobody can read it through the API).
@@ -30,6 +30,6 @@ sign-in, the same look.
   `FT_SHOPIFY_CLIENT_ID`, `FT_SHOPIFY_CLIENT_SECRET` (shared variables in Vercel, linked to this project), `FT_SHOPIFY_SHOP` (optional).
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
-- **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/db.js` (database),
+- **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/home.js` (Home: follow-ups due this week), `js/db.js` (database),
   `js/model.js` (rules with no page in them), `js/people.js`, `js/pages.js`, `js/email.js`, `js/importer.js`.
   Bump `js/build.js` with every release.

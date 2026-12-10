@@ -4,6 +4,7 @@ import { state, person, org, segment, create, update, remove, timeline, addEntry
 import { richEditor, entryBody, asHtml } from './rich.js';
 import { $, $$, esc, toast, modal, confirmBox, promptBox } from './ui.js';
 import * as M from './model.js';
+import { refreshCount } from './home.js';
 
 const orgOf = id => org(id);
 // what the list was last filtered by (kept on this computer)
@@ -106,7 +107,8 @@ export function newPerson(orgId) {
     <label class="field" id="newOrgF" hidden><span>Name of the new organization</span><input class="input" id="newOrg"></label>
     <div class="grid2"><label class="field"><span>Emails</span><input class="input" id="e" placeholder="Separate several with commas"></label><label class="field"><span>Phone numbers</span><input class="input" id="ph" type="tel" placeholder="Separate several with commas"></label></div>
     <div class="field"><span>Tags</span><div id="tags"></div></div>
-    <div class="grid2"><label class="field"><span>City</span><input class="input" id="city"></label><label class="field"><span>Address</span><textarea class="input" id="addr" rows="2"></textarea></label></div>
+    <div class="grid2"><label class="field"><span>City</span><input class="input" id="city"></label><label class="field"><span>Follow up on</span><input class="input" id="fu" type="date"></label></div>
+    <label class="field"><span>Address</span><textarea class="input" id="addr" rows="2"></textarea></label>
     <label class="field"><span>Notes</span><textarea class="input" id="notes" rows="3"></textarea></label>
     <div class="field"><span>Marketing</span><p class="small muted">Only tick these when the person has agreed. Marketing email goes only to people with the first box ticked.</p>
       <div class="row"><label class="check"><input type="checkbox" id="eok">Agreed to marketing email</label><label class="check"><input type="checkbox" id="sok">Agreed to marketing texts</label></div></div>
@@ -132,7 +134,7 @@ export function newPerson(orgId) {
       let org_id = orgSel.value || null;
       if (org_id === '+') { const name = v('#newOrg'), had = state.orgs.find(o => o.name.toLowerCase() === name.toLowerCase()); org_id = had ? had.id : (await create('orgs', { name })).id; }
       const now = new Date().toISOString(), eok = $('#eok', m.el).checked, sok = $('#sok', m.el).checked;
-      const p = await create('people', { first_name: first, last_name: last, emails, phones, org_id, title: v('#title'), city: v('#city'), address: v('#addr'), notes: v('#notes'), tags: [...tags],
+      const p = await create('people', { first_name: first, last_name: last, emails, phones, org_id, title: v('#title'), city: v('#city'), follow_up: $('#fu', m.el).value || null, address: v('#addr'), notes: v('#notes'), tags: [...tags],
         email_ok: eok, email_ok_at: eok ? now : null, sms_ok: sok, sms_ok_at: sok ? now : null });
       m.close(); location.hash = '#/p/' + p.id;
     } catch (er) { going = false; toast('Couldn’t add them: ' + er.message, 'error'); }
@@ -153,10 +155,10 @@ function came(p) {
 /* ---------------- one person ---------------- */
 export async function personPage(main, id) {
   const p = person(id);
-  if (!p) { main.innerHTML = `<a class="backlink" href="#/"><i data-ic="back"></i>People</a><div class="empty">This person isn’t in the registry any more.</div>`; return; }
+  if (!p) { main.innerHTML = `<a class="backlink" href="#/people"><i data-ic="back"></i>People</a><div class="empty">This person isn’t in the registry any more.</div>`; return; }
   const save = async patch => { try { await update('people', id, patch); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } };
   main.innerHTML = `
-    <a class="backlink" href="#/"><i data-ic="back"></i>People</a>
+    <a class="backlink" href="#/people"><i data-ic="back"></i>People</a>
     <div class="head"><div class="grow"><h1 id="nm">${esc(M.fullName(p))}</h1><p id="sub"></p></div>
       <div class="row"><button class="btn" id="mail">Write an email</button><button class="btn danger" id="del">Delete</button></div></div>
     <div class="two-col">
@@ -167,7 +169,8 @@ export async function personPage(main, id) {
             <label class="field"><span>Job title</span><input class="input" data-f="title" value="${esc(p.title)}"></label></div>
           <label class="field"><span>Emails</span><input class="input" id="emails" value="${esc((p.emails || []).join(', '))}" placeholder="Separate several with commas"></label>
           <label class="field"><span>Phone numbers</span><input class="input" id="phones" value="${esc((p.phones || []).map(M.fmtPhone).join(', '))}" placeholder="Separate several with commas"></label>
-          <label class="field"><span>City</span><input class="input" data-f="city" value="${esc(p.city)}"></label>
+          <div class="grid2"><label class="field"><span>City</span><input class="input" data-f="city" value="${esc(p.city)}"></label>
+            <label class="field"><span>Follow up on</span><input class="input" id="fu" type="date" value="${esc(p.follow_up || '')}"></label></div>
           <label class="field"><span>Address</span><textarea class="input" data-f="address" rows="3" style="min-height:0">${esc(p.address || '')}</textarea></label>
           <div class="field"><span>Tags</span><div id="tags"></div></div>
           <label class="field"><span>Notes</span><textarea class="input" data-f="notes" rows="3">${esc(p.notes)}</textarea></label>
@@ -181,7 +184,7 @@ export async function personPage(main, id) {
       <div class="panel"><div class="row between"><h3>Timeline</h3><span class="row"><button class="btn small" data-add="note">Add a note</button><button class="btn small" data-add="call">Log a call</button><button class="btn small" data-add="meeting">Log a meeting</button><button class="btn small" data-add="text_out">Log a text</button></span></div><div class="tl" id="tl"><p class="muted small">Loading</p></div></div>
     </div>`;
   const head = () => { const q = person(id), o = org(q.org_id); $('#nm', main).textContent = M.fullName(q); const ol = $('#orgLink', main); ol.hidden = !o; if (o) ol.href = '#/o/' + o.id;
-    $('#sub', main).textContent = [q.title, o && o.name, q.city, 'Last contact: ' + M.ago(q.last_contact_at).toLowerCase(), q.source !== 'manual' ? 'Source: ' + q.source : ''].filter(Boolean).join(' · ');
+    $('#sub', main).textContent = [q.title, o && o.name, q.city, q.follow_up ? 'Follow up: ' + new Date(q.follow_up + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : '', 'Last contact: ' + M.ago(q.last_contact_at).toLowerCase(), q.source !== 'manual' ? 'Source: ' + q.source : ''].filter(Boolean).join(' · ');
     $('#cnote', main).textContent = q.unsubscribed_at ? `Unsubscribed on ${new Date(q.unsubscribed_at).toLocaleDateString()}.` : q.email_ok && q.email_ok_at ? `Agreed to email on ${new Date(q.email_ok_at).toLocaleDateString()}.` : ''; };
   head();
   $$('[data-f]', main).forEach(inp => inp.onchange = async () => { await save({ [inp.dataset.f]: inp.value.trim() }); head(); });
@@ -190,6 +193,7 @@ export async function personPage(main, id) {
     const dup = state.people.find(x => x.id !== id && l.some(a => (x.emails || []).includes(a))); if (dup) toast(`${M.fullName(dup)} has the same email. They may be the same person.`);
     await save({ emails: l }); head(); };
   $('#phones', main).onchange = async e => { const l = M.list(e.target.value, M.normPhone); await save({ phones: l }); e.target.value = l.map(M.fmtPhone).join(', '); head(); };
+  $('#fu', main).onchange = async e => { await save({ follow_up: e.target.value || null }); refreshCount(); head(); };
   $('#org', main).onchange = async e => { let v = e.target.value;
     if (v === '+') { const name = await promptBox('Name of the organization', { yes: 'Add' }); if (!name || !name.trim()) { e.target.value = p.org_id || ''; return; }
       try { const o = await create('orgs', { name: name.trim() }); v = o.id; e.target.insertBefore(new Option(o.name, o.id), e.target.lastElementChild); e.target.value = v; } catch (er) { return toast('Couldn’t add it: ' + er.message, 'error'); } }
@@ -200,7 +204,7 @@ export async function personPage(main, id) {
   $('#mail', main).onclick = async () => { if (!(person(id).emails || []).length) return toast('Add an email address first.', 'error');
     try { const em = await create('emails', { kind: 'direct', to_ids: [id] }); location.hash = '#/email/' + em.id; } catch (er) { toast('Couldn’t start the email: ' + er.message, 'error'); } };
   $('#del', main).onclick = async () => { if (!await confirmBox(`Delete ${M.fullName(person(id))} and their whole timeline? This can’t be undone.`, 'Delete', true)) return;
-    try { await remove('people', id); location.hash = '#/'; } catch (er) { toast('Couldn’t delete: ' + er.message, 'error'); } };
+    try { await remove('people', id); location.hash = '#/people'; } catch (er) { toast('Couldn’t delete: ' + er.message, 'error'); } };
 
   const tl = $('#tl', main);
   let shown = [];
