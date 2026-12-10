@@ -87,20 +87,44 @@ export function peoplePage(main) {
 export function newPerson(orgId) {
   const m = modal(`<h3>Add a person</h3><div class="stack">
     <div class="grid2"><label class="field"><span>First name</span><input class="input" id="f"></label><label class="field"><span>Last name</span><input class="input" id="l"></label></div>
-    <label class="field"><span>Email</span><input class="input" id="e" type="email"></label>
-    <label class="field"><span>Phone</span><input class="input" id="ph" type="tel"></label>
-    <div class="row end"><button class="btn primary" id="go">Add</button></div></div>`);
+    <div class="grid2"><label class="field"><span>Organization</span><select class="input" id="org"><option value="">None</option>${state.orgs.slice().sort((a, b) => a.name.localeCompare(b.name)).map(o => `<option value="${o.id}" ${o.id === orgId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="+">New organization…</option></select></label>
+      <label class="field"><span>Job title</span><input class="input" id="title"></label></div>
+    <label class="field" id="newOrgF" hidden><span>Name of the new organization</span><input class="input" id="newOrg"></label>
+    <div class="grid2"><label class="field"><span>Emails</span><input class="input" id="e" placeholder="Separate several with commas"></label><label class="field"><span>Phone numbers</span><input class="input" id="ph" type="tel" placeholder="Separate several with commas"></label></div>
+    <div class="field"><span>Tags</span><div id="tags"></div></div>
+    <div class="grid2"><label class="field"><span>City</span><input class="input" id="city"></label><label class="field"><span>Address</span><textarea class="input" id="addr" rows="2"></textarea></label></div>
+    <label class="field"><span>Notes</span><textarea class="input" id="notes" rows="3"></textarea></label>
+    <div class="field"><span>Marketing</span><p class="small muted">Only tick these when the person has agreed. Marketing email goes only to people with the first box ticked.</p>
+      <div class="row"><label class="check"><input type="checkbox" id="eok">Agreed to marketing email</label><label class="check"><input type="checkbox" id="sok">Agreed to marketing texts</label></div></div>
+    <div class="row end"><button class="btn ghost" id="no">Cancel</button><button class="btn primary" id="go">Add</button></div></div>`);
+  m.el.classList.add('roomy');
   setTimeout(() => $('#f', m.el).focus(), 30);
+  const tags = []; tagBox($('#tags', m.el), tags, M.allTags(state.people), () => {});
+  const orgSel = $('#org', m.el);
+  orgSel.onchange = () => { const nw = orgSel.value === '+'; $('#newOrgF', m.el).hidden = !nw; if (nw) $('#newOrg', m.el).focus(); };
+  $('#no', m.el).onclick = () => m.close();
+  let going = false;
   const go = async () => {
-    const email = M.normEmail($('#e', m.el).value), phone = M.normPhone($('#ph', m.el).value), first = $('#f', m.el).value.trim(), last = $('#l', m.el).value.trim();
-    if (!first && !last && !email && !phone) return toast('Enter a name, an email or a phone number.', 'error');
-    if (email && !M.okEmail(email)) return toast('That email doesn’t look right.', 'error');
-    const dup = state.people.find(p => (email && (p.emails || []).includes(email)) || (phone && (p.phones || []).includes(phone)));
-    if (dup) { m.close(); toast(`${M.fullName(dup)} already has that ${email && (dup.emails || []).includes(email) ? 'email' : 'phone number'}.`); location.hash = '#/p/' + dup.id; return; }
-    try { const p = await create('people', { first_name: first, last_name: last, emails: email ? [email] : [], phones: phone ? [phone] : [], org_id: orgId || null }); m.close(); location.hash = '#/p/' + p.id; }
-    catch (er) { toast('Couldn’t add them: ' + er.message, 'error'); }
+    if (going) return;
+    const v = id => $(id, m.el).value.trim();
+    const emails = M.list(v('#e'), M.normEmail), phones = M.list(v('#ph'), M.normPhone), first = v('#f'), last = v('#l');
+    if (!first && !last && !emails.length && !phones.length) return toast('Enter a name, an email or a phone number.', 'error');
+    const bad = emails.find(x => !M.okEmail(x)); if (bad) return toast(`“${bad}” doesn’t look like an email address.`, 'error');
+    const dup = state.people.find(p => emails.some(x => (p.emails || []).includes(x)) || phones.some(x => (p.phones || []).includes(x)));
+    if (dup) { m.close(); toast(`${M.fullName(dup)} already has that ${emails.some(x => (dup.emails || []).includes(x)) ? 'email' : 'phone number'}.`); location.hash = '#/p/' + dup.id; return; }
+    if (orgSel.value === '+' && !v('#newOrg')) return toast('Enter a name for the new organization, or pick another.', 'error');
+    going = true;
+    try {
+      let org_id = orgSel.value || null;
+      if (org_id === '+') { const name = v('#newOrg'), had = state.orgs.find(o => o.name.toLowerCase() === name.toLowerCase()); org_id = had ? had.id : (await create('orgs', { name })).id; }
+      const now = new Date().toISOString(), eok = $('#eok', m.el).checked, sok = $('#sok', m.el).checked;
+      const p = await create('people', { first_name: first, last_name: last, emails, phones, org_id, title: v('#title'), city: v('#city'), address: v('#addr'), notes: v('#notes'), tags: [...tags],
+        email_ok: eok, email_ok_at: eok ? now : null, sms_ok: sok, sms_ok_at: sok ? now : null });
+      m.close(); location.hash = '#/p/' + p.id;
+    } catch (er) { going = false; toast('Couldn’t add them: ' + er.message, 'error'); }
   };
-  $('#go', m.el).onclick = go; m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') go(); };
+  $('#go', m.el).onclick = go;
+  m.el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !e.target.closest('.chipbox')) go(); };
 }
 
 /* what came with a person from another system (kept as it was exported), as a small panel */

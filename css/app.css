@@ -441,3 +441,15 @@ textarea.input { resize: vertical; min-height: 90px; line-height: 1.5; }
 .backlink:hover { color: var(--ink); }
 .steps { margin: 0; padding-left: 20px; } .steps li { margin: 6px 0; }
 @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } .ptable .opt { display: none; } .tl-item { grid-template-columns: 64px minmax(0, 1fr) 24px; } .maprow { grid-template-columns: 1fr; } }
+
+/* the roomy dialog (Add a person) */
+.modal.roomy { width: min(780px, 100%); padding: 38px 44px 34px; }
+.modal.roomy h3 { font-size: 24px; margin: 0 0 24px; }
+.modal.roomy .stack { gap: 20px; }
+.modal.roomy .grid2 { gap: 20px; }
+.modal.roomy .input { font-size: 15px; padding: 12px 14px; }
+.modal.roomy .chipbox { padding: 9px 12px; min-height: 48px; }
+.modal.roomy .chipbox input { font-size: 15px; }
+.modal.roomy .field p { margin: 0 0 4px; }
+.modal.roomy .row.end { margin-top: 8px; }
+@media (max-width: 860px) { .modal.roomy { padding: 22px 16px calc(22px + env(safe-area-inset-bottom)); } }

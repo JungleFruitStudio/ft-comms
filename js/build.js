@@ -1,2 +1,2 @@
 // The build number shown in the sidebar. Goes up by one with every release.
-export const BUILD = 7;
+export const BUILD = 8;
