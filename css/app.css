@@ -453,3 +453,8 @@ textarea.input { resize: vertical; min-height: 90px; line-height: 1.5; }
 .modal.roomy .field p { margin: 0 0 4px; }
 .modal.roomy .row.end { margin-top: 8px; }
 @media (max-width: 860px) { .modal.roomy { padding: 22px 16px calc(22px + env(safe-area-inset-bottom)); } }
+
+/* the People list's sortable column headings */
+.table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.table th.sortable:hover, .table th.sortable.on { color: var(--ink); }
+.table th.sortable .arrow { display: inline-block; width: 1em; margin-left: 3px; }

@@ -6,7 +6,7 @@ import * as M from './model.js';
 
 const orgOf = id => org(id);
 // what the list was last filtered by (kept on this computer)
-let view = { q: '', tag: '', seg: '' };
+let view = { q: '', tag: '', seg: '', sort: 'name', dir: 1 };
 try { Object.assign(view, JSON.parse(localStorage.getItem('ftc.view') || '{}')); } catch (e) {}
 const remember = () => { try { localStorage.setItem('ftc.view', JSON.stringify(view)); } catch (e) {} };
 const picked = new Set();
@@ -34,8 +34,18 @@ function shown() {
     if (!q) return true;
     const o = org(p.org_id);
     return [M.fullName(p), p.title, p.city, o && o.name, ...(p.emails || []), ...(p.phones || []), ...(p.tags || [])].join(' ').toLowerCase().includes(q) || (/\d{4,}/.test(q.replace(/\D/g, '')) && (p.phones || []).some(n => n.includes(q.replace(/\D/g, ''))));
-  }).sort((a, b) => M.fullName(a).localeCompare(M.fullName(b)));
+  }).sort(sorter());
 }
+// how the list is ordered: by a column, either way (click a column's heading to change it)
+const SORTS = { name: p => M.fullName(p).toLowerCase(), org: p => { const o = org(p.org_id); return o ? o.name.toLowerCase() : ''; }, added: p => p.created_at || '', last: p => p.last_contact_at || '' };
+const FIRST = { name: 1, org: 1, added: -1, last: -1 };   // (the way a column sorts when it's first clicked: dates newest first)
+function sorter() {
+  const key = SORTS[view.sort] ? view.sort : 'name', get = SORTS[key], d = view.dir === -1 ? -1 : 1;
+  return (a, b) => { const x = get(a), y = get(b);
+    if (!x !== !y) return x ? -1 : 1;   // (blanks always go last)
+    return (x < y ? -1 : x > y ? 1 : 0) * d || M.fullName(a).localeCompare(M.fullName(b)); };
+}
+const day = iso => iso ? new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 
 export function peoplePage(main) {
   const tags = M.allTags(state.people);
@@ -51,6 +61,7 @@ export function peoplePage(main) {
       <span class="row" id="bulk" hidden><button class="btn small" id="bTag">Add a tag</button><button class="btn small" id="bMail">Email them</button><button class="btn small ghost" id="bNone">Clear</button></span>
     </div>
     <div id="list"></div>`;
+  const th = (k, label, cls = '') => `<th class="sortable ${cls} ${view.sort === k ? 'on' : ''}" data-sort="${k}" title="Sort by ${label.toLowerCase()}">${label}<span class="arrow">${view.sort === k ? (view.dir === -1 ? '↓' : '↑') : ''}</span></th>`;
   const draw = () => {
     const rows = shown();
     for (const id of [...picked]) if (!rows.some(p => p.id === id)) picked.delete(id);
@@ -59,15 +70,17 @@ export function peoplePage(main) {
     $('#list', main).innerHTML = !state.people.length
       ? `<div class="empty">Nobody here yet. Add a person, or <a href="#/import">import a list</a> from a spreadsheet.</div>`
       : !rows.length ? `<div class="empty">Nobody matches. Change the search or the filters.</div>`
-      : `<table class="table ptable"><thead><tr><th class="sel"><input type="checkbox" id="allBox" aria-label="Select everyone shown" ${rows.every(p => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th class="opt">Organization</th><th class="opt">Tags</th><th>Email</th><th class="opt">Phone</th><th class="opt">Last contact</th></tr></thead><tbody>${rows.slice(0, 500).map(p => { const o = org(p.org_id);
-          return `<tr data-id="${p.id}"><td class="sel"><input type="checkbox" data-pick ${picked.has(p.id) ? 'checked' : ''} aria-label="Select"></td><td class="name">${esc(M.fullName(p))}</td><td class="opt">${esc(o ? o.name : '')}${p.title ? `<div class="detail">${esc(p.title)}</div>` : ''}</td><td class="opt">${(p.tags || []).map(t => `<span class="chip grey">${esc(t)}</span>`).join('')}</td><td>${esc((p.emails || [])[0] || '')}${p.unsubscribed_at ? ' <span class="chip red">Unsubscribed</span>' : p.email_ok ? ' <span class="chip green">Marketing OK</span>' : ''}</td><td class="opt">${esc(M.fmtPhone((p.phones || [])[0]))}</td><td class="opt when">${esc(M.ago(p.last_contact_at))}</td></tr>`; }).join('')}</tbody></table>${rows.length > 500 ? `<p class="muted small">Showing the first 500. Search or filter to narrow it down.</p>` : ''}`;
+      : `<table class="table ptable"><thead><tr><th class="sel"><input type="checkbox" id="allBox" aria-label="Select everyone shown" ${rows.every(p => picked.has(p.id)) ? 'checked' : ''}></th>${th('name', 'Name')}${th('org', 'Organization', 'opt')}<th class="opt">Tags</th><th>Email</th><th class="opt">Phone</th>${th('added', 'Added', 'opt')}${th('last', 'Last contact', 'opt')}</tr></thead><tbody>${rows.slice(0, 500).map(p => { const o = org(p.org_id);
+          return `<tr data-id="${p.id}"><td class="sel"><input type="checkbox" data-pick ${picked.has(p.id) ? 'checked' : ''} aria-label="Select"></td><td class="name">${esc(M.fullName(p))}</td><td class="opt">${esc(o ? o.name : '')}${p.title ? `<div class="detail">${esc(p.title)}</div>` : ''}</td><td class="opt">${(p.tags || []).map(t => `<span class="chip grey">${esc(t)}</span>`).join('')}</td><td>${esc((p.emails || [])[0] || '')}${p.unsubscribed_at ? ' <span class="chip red">Unsubscribed</span>' : p.email_ok ? ' <span class="chip green">Marketing OK</span>' : ''}</td><td class="opt">${esc(M.fmtPhone((p.phones || [])[0]))}</td><td class="opt when">${esc(day(p.created_at))}</td><td class="opt when">${esc(M.ago(p.last_contact_at))}</td></tr>`; }).join('')}</tbody></table>${rows.length > 500 ? `<p class="muted small">Showing the first 500. Search or filter to narrow it down.</p>` : ''}`;
     const allBox = $('#allBox', main); if (allBox) allBox.onchange = () => { for (const p of rows) allBox.checked ? picked.add(p.id) : picked.delete(p.id); draw(); };
   };
   draw();
   $('#q', main).oninput = e => { view.q = e.target.value; remember(); draw(); };
   $('#tag', main).onchange = e => { view.tag = e.target.value; remember(); draw(); };
   $('#seg', main).onchange = e => { view.seg = e.target.value; remember(); draw(); };
-  $('#list', main).onclick = e => { const box = e.target.closest('[data-pick]'), tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  $('#list', main).onclick = e => { const h = e.target.closest('th[data-sort]');
+    if (h) { const k = h.dataset.sort; view.dir = view.sort === k ? -view.dir : FIRST[k]; view.sort = k; remember(); draw(); return; }
+    const box = e.target.closest('[data-pick]'), tr = e.target.closest('tr[data-id]'); if (!tr) return;
     if (box || e.target.closest('td.sel')) { const on = box ? box.checked : !picked.has(tr.dataset.id); on ? picked.add(tr.dataset.id) : picked.delete(tr.dataset.id); draw(); return; }
     location.hash = '#/p/' + tr.dataset.id; };
   $('#bNone', main).onclick = () => { picked.clear(); draw(); };
