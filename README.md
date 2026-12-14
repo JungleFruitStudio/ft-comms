@@ -15,9 +15,9 @@ sign-in, the same look.
   - `ftc_people.ext` keeps what came with a person from another system as it was exported (`ext.squarespace`).
   - Phone numbers are stored as `+` and digits (ten digits are taken as US), emails lowercased.
   - The hourly FT backup takes these tables too (`ftb_tables()` matches `ftc_`).
-- **Composer**: an email is a list of blocks (`ftc_emails.blocks`: heading, text, picture, button, product, line, space)
+- **Composer**: an email is a list of blocks (`ftc_emails.blocks`: heading, text, image, button, product, line, space)
   plus a subject and preview text. `js/render.mjs` is the one Foreign Tongues layout, used by the preview in the browser
-  and by every send on the server (`api/_mail.js`), with a plain-text copy. Pictures go to the public storage bucket
+  and by every send on the server (`api/_mail.js`), with a plain-text copy. Images go to the public storage bucket
   `ftc` (made smaller first). Products come from the storefront's public product list (`api/products.js`), so no
   Shopify permission is needed. Templates are emails with `is_template`; automatic emails have `kind = 'auto'` and an
   `auto_key` (today: `mending_nights_confirmation`, sent by `api/signup-mail.js`). Scheduled emails have

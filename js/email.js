@@ -13,7 +13,7 @@ import * as M from './model.js';
 const orgOf = id => org(id);
 const DIRECT_MAX = 25;
 const AUTO = { mending_nights_confirmation: { name: 'Mending Nights confirmation', when: 'Sent right away when someone joins the Mending Nights guest list on foreigntongues.com.', fields: '{{first_name}}, and {{answers_link}} for the link to the two quick questions', sample: { answers_link: 'https://foreigntongues.com/pages/mending-nights-thank-you' } } };
-const BLOCK_NAMES = { heading: 'Heading', text: 'Text', image: 'Picture', button: 'Button', product: 'Product', divider: 'Line', spacer: 'Space' };
+const BLOCK_NAMES = { heading: 'Heading', text: 'Text', image: 'Image', button: 'Button', product: 'Product', divider: 'Line', spacer: 'Space' };
 const newId = () => Math.random().toString(36).slice(2, 10);
 const freshBlocks = bs => (bs || []).map(b => ({ ...b, id: newId() }));
 const STARTER = () => [{ id: newId(), type: 'heading', text: '' }, { id: newId(), type: 'text', html: '<p>Hi {{first_name}},</p>' }];
@@ -164,8 +164,8 @@ export function composePage(main, id) {
       case 'heading': return `<div class="row"><input class="input grow" data-f="text" value="${esc(b.text || '')}" placeholder="A headline"><div class="seg" data-seg="size"><button data-v="large" class="${b.size !== 'small' ? 'on' : ''}">Large</button><button data-v="small" class="${b.size === 'small' ? 'on' : ''}">Small</button></div></div>`;
       case 'text': return '<div class="rt-host"></div>';
       case 'image': return `${b.src ? `<img class="blk-img" src="${esc(b.src)}" alt="">` : ''}
-        <div class="row"><label class="btn small"><input type="file" accept="image/*" data-upload hidden>${b.src ? 'Replace picture' : 'Upload a picture'}</label><div class="seg" data-seg="width"><button data-v="full" class="${b.width === 'full' ? 'on' : ''}">Full width</button><button data-v="inset" class="${b.width !== 'full' ? 'on' : ''}">With margins</button></div></div>
-        <div class="blk-grid"><label class="field"><span>Description</span><input class="input" data-f="alt" value="${esc(b.alt || '')}" placeholder="What’s in the picture, for people who can’t see it"></label>
+        <div class="row"><label class="btn small"><input type="file" accept="image/*" data-upload hidden>${b.src ? 'Replace image' : 'Upload an image'}</label><div class="seg" data-seg="width"><button data-v="full" class="${b.width === 'full' ? 'on' : ''}">Full width</button><button data-v="inset" class="${b.width !== 'full' ? 'on' : ''}">With margins</button></div></div>
+        <div class="blk-grid"><label class="field"><span>Description</span><input class="input" data-f="alt" value="${esc(b.alt || '')}" placeholder="What’s in the image, for people who can’t see it"></label>
         <label class="field"><span>Link (optional)</span><input class="input" data-f="link" value="${esc(b.link || '')}" placeholder="https://foreigntongues.com/…"></label></div>`;
       case 'button': return `<div class="blk-grid"><label class="field"><span>Label</span><input class="input" data-f="label" value="${esc(b.label || '')}" placeholder="Shop the collection"></label><label class="field"><span>Link</span><input class="input" data-f="url" value="${esc(b.url || '')}" placeholder="https://foreigntongues.com/…"></label></div>`;
       case 'product': return b.title ? `<div class="blk-prod">${b.image ? `<img src="${esc(b.image)}" alt="">` : ''}<div class="grow"><div class="blk-grid"><label class="field"><span>Name</span><input class="input" data-f="title" value="${esc(b.title)}"></label><label class="field"><span>Price</span><input class="input" data-f="price" value="${esc(b.price || '')}"></label></div>
@@ -190,7 +190,7 @@ export function composePage(main, id) {
     const i = +ev.target.closest('.blk').dataset.i, lbl = up.closest('label');
     lbl.classList.add('busy'); lbl.lastChild.textContent = 'Uploading…';
     try { B[i].src = await uploadPicture(up.files[0], id); if (!B[i].width) B[i].width = 'inset'; saveBlocks(); drawBlocks(); }
-    catch (er) { toast('Couldn’t upload the picture: ' + er.message, 'error'); drawBlocks(); }
+    catch (er) { toast('Couldn’t upload the image: ' + er.message, 'error'); drawBlocks(); }
   });
   blocksEl().addEventListener('click', async ev => {
     const blk = ev.target.closest('.blk'); if (!blk) return; const i = +blk.dataset.i;
@@ -260,7 +260,7 @@ export function composePage(main, id) {
   const ready = () => {
     if (!String(e.subject || '').trim()) { toast('Add a subject first.', 'error'); return false; }
     if (!B.some(b => (b.type === 'text' && String(b.html || '').replace(/<[^>]+>/g, '').trim()) || (b.type === 'heading' && b.text) || (b.type === 'image' && b.src) || b.type === 'product')) { toast('Write something in the email first.', 'error'); return false; }
-    const noPic = B.find(b => b.type === 'image' && !b.src); if (noPic) { toast('One picture block has no picture yet. Upload one or remove the block.', 'error'); return false; }
+    const noPic = B.find(b => b.type === 'image' && !b.src); if (noPic) { toast('One image block has no image yet. Upload one or remove the block.', 'error'); return false; }
     const badBtn = B.find(b => b.type === 'button' && (!b.label || !/^(https?:|mailto:|\{\{)/i.test(String(b.url || '').trim()))); if (badBtn) { toast('A button needs a label and a link starting with https://.', 'error'); return false; }
     return true;
   };
@@ -302,9 +302,9 @@ async function sendNow(id) {
   return r;
 }
 
-// pictures go to FT Comms' public picture store; big ones are made smaller first (1200 pixels wide is plenty for email)
+// images go to FT Comms' public image store; big ones are made smaller first (1200 pixels wide is plenty for email)
 async function uploadPicture(file, emailId) {
-  if (!/^image\//.test(file.type)) throw new Error('That isn’t a picture.');
+  if (!/^image\//.test(file.type)) throw new Error('That isn’t an image.');
   let blob = file, type = file.type, ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
   if (!/gif|svg/.test(type)) {
     const bmp = await createImageBitmap(file), scale = Math.min(1, 1200 / bmp.width);
