@@ -1,9 +1,49 @@
 {
-  "cleanUrls": true,
-  "functions": { "api/send.js": { "maxDuration": 60 }, "api/shopify.js": { "maxDuration": 60 } },
-  "headers": [
-    { "source": "/(.*)\\.(html|js|mjs|css)", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
-    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
-    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
-  ]
+ "cleanUrls": true,
+ "functions": {
+  "api/send.js": {
+   "maxDuration": 60,
+   "includeFiles": "js/render.mjs"
+  },
+  "api/shopify.js": {
+   "maxDuration": 60
+  },
+  "api/send-due.js": {
+   "maxDuration": 60,
+   "includeFiles": "js/render.mjs"
+  },
+  "api/signup-mail.js": {
+   "maxDuration": 60,
+   "includeFiles": "js/render.mjs"
+  }
+ },
+ "headers": [
+  {
+   "source": "/(.*)\\.(html|js|mjs|css)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, must-revalidate"
+    }
+   ]
+  },
+  {
+   "source": "/",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, must-revalidate"
+    }
+   ]
+  },
+  {
+   "source": "/(.*)",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex"
+    }
+   ]
+  }
+ ]
 }

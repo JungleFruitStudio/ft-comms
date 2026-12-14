@@ -15,6 +15,15 @@ sign-in, the same look.
   - `ftc_people.ext` keeps what came with a person from another system as it was exported (`ext.squarespace`).
   - Phone numbers are stored as `+` and digits (ten digits are taken as US), emails lowercased.
   - The hourly FT backup takes these tables too (`ftb_tables()` matches `ftc_`).
+- **Composer**: an email is a list of blocks (`ftc_emails.blocks`: heading, text, picture, button, product, line, space)
+  plus a subject and preview text. `js/render.mjs` is the one Foreign Tongues layout, used by the preview in the browser
+  and by every send on the server (`api/_mail.js`), with a plain-text copy. Pictures go to the public storage bucket
+  `ftc` (made smaller first). Products come from the storefront's public product list (`api/products.js`), so no
+  Shopify permission is needed. Templates are emails with `is_template`; automatic emails have `kind = 'auto'` and an
+  `auto_key` (today: `mending_nights_confirmation`, sent by `api/signup-mail.js`). Scheduled emails have
+  `status = 'scheduled'` and `send_at`; the list is fixed when scheduling, and the database timer `ftc-send-due` asks
+  `api/send-due.js` every 5 minutes when one is due (`ftc_due_emails` hands it over and marks it sending; marketing only
+  if an admin scheduled it).
 - **Email**: sent through Resend by `api/send.js` (env `RESEND_API_KEY` on this Vercel project; the from address
   must be on a domain verified in Resend). Marketing goes only to people with `email_ok` who haven't unsubscribed,
   carries an unsubscribe link (`api/unsub.js`, signed in the database by `ftc_sig`) and the postal address from

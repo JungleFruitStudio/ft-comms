@@ -518,3 +518,46 @@ a.chip { text-decoration: none; }
 .mn-bar-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .mn-list-head { margin-bottom: 10px; }
 @media (max-width: 900px) { .mn-grid { grid-template-columns: minmax(0, 1fr); } .mn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Email composer: blocks on the left, the real email on the right */
+.compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.compose-edit { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.compose-edit .panel + .panel { margin-top: 0; }
+.compose-preview { position: sticky; top: 16px; min-width: 0; }
+.compose-preview .panel { padding-bottom: 12px; }
+.compose-preview h3 { margin: 0; }
+.compose-preview .small { margin: 6px 0 10px; }
+.pv-frame { background: #f3efe6; border-radius: 10px; overflow: auto; max-height: calc(100vh - 160px); display: flex; justify-content: center; }
+.pv-frame iframe { width: 100%; min-height: 600px; border: 0; display: block; background: #f3efe6; transition: width .2s ease; }
+.pv-frame.phone iframe { width: 390px; max-width: 100%; }
+.blocks { display: flex; flex-direction: column; gap: 10px; }
+.blk { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; }
+.blk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.blk-name { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.blk-head .btn.small { padding: 3px 9px; }
+.blk-body { display: flex; flex-direction: column; gap: 10px; }
+.blk-body .rt-area { min-height: 110px; max-height: 50vh; font: 15px/1.55 Georgia, serif; white-space: normal; }
+.blk-body .rt-area p, .blk-body .rt-area div { margin: 0 0 8px; }
+.blk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.blk-img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain; background: var(--bg); }
+.blk-prod { display: flex; gap: 12px; align-items: flex-start; }
+.blk-prod > img { width: 84px; height: 105px; object-fit: cover; border-radius: 8px; flex: none; }
+label.btn { cursor: pointer; }
+label.btn.busy { opacity: .6; pointer-events: none; }
+.add-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 14px; }
+.add-bar .small { margin-right: 4px; }
+.compose-actions { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 18px rgba(40,30,0,.06); }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.tpl { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; }
+.tpl:hover { border-color: var(--faint); }
+.tpl-thumb { height: 230px; overflow: hidden; background: #f3efe6; position: relative; }
+.tpl-thumb iframe { width: 640px; height: 900px; border: 0; transform: scale(.42); transform-origin: 0 0; pointer-events: none; position: absolute; left: 50%; margin-left: -134px; }
+.tpl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.tpl-name { font-weight: 600; }
+.plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
+.pitem { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.pitem:hover { background: var(--hover); }
+.pitem img, .pitem .pimg { width: 48px; height: 60px; object-fit: cover; border-radius: 6px; background: var(--bg); flex: none; }
+.pitem span { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 1100px) { .compose { grid-template-columns: minmax(0, 1fr); } .compose-preview { position: static; } .pv-frame { max-height: none; } }
+@media (max-width: 700px) { .blk-grid { grid-template-columns: minmax(0, 1fr); } }
