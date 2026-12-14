@@ -32,6 +32,13 @@ sign-in, the same look.
   is in the realtime publication too). Open pages follow other people's saves except in the field being typed in, and
   ask before replacing a field someone else changed meanwhile (`js/live.js`). Tags, emails and phones are changed by
   adding and removing single items (`ftc_person_list`), never by writing the whole list.
+- **Mending Nights guest list**: the form on foreigntongues.com/pages/mending-nights calls the database's
+  `ftc_signup` directly (publishable key; `api/signup.js` does the same for browsers without JavaScript). Each sign-up is
+  a person with the tags `mending nights guest list`, `website signup`, `mend: <theme>` per box ticked and
+  `via: <utm_source>`, marketing consent on, and the details in `ext.mending_nights`. The database then asks
+  `api/signup-mail.js` (cron secret) to send the confirmation, at most one a day per person; its words can be changed in
+  Settings' table under the key `mending_nights` ({subject, body}). The thank-you page's two questions go to
+  `ftc_signup_answers` with the token from the sign-up (`night: tue` tags, `ext.mending_nights.neighborhood`).
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
 - **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/home.js` (Home: follow-ups due this week), `js/db.js` (database),
