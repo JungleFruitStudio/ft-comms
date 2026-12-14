@@ -496,3 +496,25 @@ textarea.input { resize: vertical; min-height: 90px; line-height: 1.5; }
 .intro-link { margin-top: 4px; min-height: 0; }
 .intro-link:empty { display: none; }
 a.chip { text-decoration: none; }
+
+/* Mending Nights summary */
+.mn-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.mn-stat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.mn-stat b { font: 400 34px/1 var(--f-display); }
+.mn-stat span { color: var(--muted); font-size: 12.5px; }
+.mn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.mn-grid .panel { margin: 0; }
+.mn-panel h3 { margin-bottom: 2px; }
+.mn-panel > .small { margin: 0 0 12px; }
+.mn-bars { display: flex; flex-direction: column; gap: 2px; }
+.mn-bar { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 32px; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mn-bar:hover:not(:disabled) { background: var(--hover); }
+.mn-bar.on { background: var(--accent-soft); }
+.mn-bar:disabled { cursor: default; color: var(--faint); }
+.mn-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-bar-track { height: 8px; border-radius: 999px; background: #ece7dc; overflow: hidden; }
+.mn-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.mn-bar.on .mn-bar-fill { background: var(--accent-ink); }
+.mn-bar-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mn-list-head { margin-bottom: 10px; }
+@media (max-width: 900px) { .mn-grid { grid-template-columns: minmax(0, 1fr); } .mn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

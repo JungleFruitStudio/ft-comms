@@ -39,6 +39,9 @@ sign-in, the same look.
   `api/signup-mail.js` (cron secret) to send the confirmation, at most one a day per person; its words can be changed in
   Settings' table under the key `mending_nights` ({subject, body}). The thank-you page's two questions go to
   `ftc_signup_answers` with the token from the sign-up (`night: tue` tags, `ext.mending_nights.neighborhood`).
+  The Mending Nights page (`js/mending.js`) adds it all up: counts per theme, weeknight, source and neighborhood; click a
+  bar to narrow the guest list, and save that as a segment. While `ftc_settings.mending_nights.test_inbox` is set, every
+  confirmation goes to that address instead (development only).
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
 - **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/home.js` (Home: follow-ups due this week), `js/db.js` (database),

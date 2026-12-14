@@ -10,6 +10,7 @@ import { setLive, liveChange } from './live.js';
 import { orgsPage, orgPage, segmentsPage, segmentPage, messagesPage, settingsPage } from './pages.js';
 import { emailPage, composePage } from './email.js';
 import { importPage } from './importer.js';
+import { mendingPage } from './mending.js';
 
 const main = $('#main');
 drawIcons();
@@ -72,6 +73,7 @@ const PAGES = [
   [/^o\/([\w-]+)$/, 'orgs', m => orgPage(main, m[1])],
   [/^segments$/, 'segments', () => segmentsPage(main)],
   [/^segments\/([\w-]+)$/, 'segments', m => segmentPage(main, m[1])],
+  [/^mending$/, 'mending', () => mendingPage(main)],
   [/^email$/, 'email', () => emailPage(main)],
   [/^email\/([\w-]+)$/, 'email', m => composePage(main, m[1])],
   [/^messages$/, 'messages', () => messagesPage(main)],
