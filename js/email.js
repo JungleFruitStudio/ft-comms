@@ -5,7 +5,7 @@
 // (kind 'auto', with an auto_key) are sent by FT Comms itself, like the Mending Nights confirmation.
 // The layout lives in render.mjs and is the same one the server sends, so the preview is what people get.
 import { state, person, org, segment, emailById, eventById, create, update, remove, api, isAdmin, sb, saveSetting } from './db.js';
-import { $, $$, esc, toast, confirmBox, busy, modal, promptBox } from './ui.js';
+import { $, $$, esc, toast, confirmBox, busy, modal, promptBox, menu } from './ui.js';
 import { richEditor } from './rich.js';
 import { renderEmail, renderText, blocksOf, fieldsFor } from './render.mjs';
 import * as M from './model.js';
@@ -148,7 +148,8 @@ export function composePage(main, id) {
   const editors = new Map();
   const drawBlocks = () => {
     const wrap = $('#blocks', main); editors.clear();
-    wrap.innerHTML = B.map((b, i) => `<div class="blk" data-i="${i}">
+    const gap = i => `<div class="blk-gap"><button class="blk-ins" data-ins="${i}" title="Add a block here"><span>Add here</span></button></div>`;
+    wrap.innerHTML = B.map((b, i) => (i ? gap(i) : '') + `<div class="blk" data-i="${i}">
       <div class="blk-head"><span class="blk-name">${BLOCK_NAMES[b.type] || b.type}</span><div class="row"><button class="btn small ghost" data-up ${i ? '' : 'disabled'} title="Move up" aria-label="Move up">↑</button><button class="btn small ghost" data-down ${i < B.length - 1 ? '' : 'disabled'} title="Move down" aria-label="Move down">↓</button><button class="btn small ghost" data-x title="Remove this block" aria-label="Remove this block">Remove</button></div></div>
       <div class="blk-body">${blockForm(b, i)}</div></div>`).join('') || '<div class="empty">Nothing in this email yet. Add a block below.</div>';
     B.forEach((b, i) => {
@@ -202,13 +203,19 @@ export function composePage(main, id) {
       B.splice(i, 1); saveBlocks(); drawBlocks(); return; }
     if (ev.target.closest('[data-pick]')) { const p = await pickProduct(); if (!p) return; Object.assign(B[i], { title: p.title, price: p.price, image: p.image, url: p.url, cta: B[i].cta || 'See it' }); saveBlocks(); drawBlocks(); }
   });
-  $('#addBar', main).onclick = async ev => {
-    const k = ev.target.closest('[data-add]'); if (!k) return; const type = k.dataset.add;
+  const addBlock = async (type, at = B.length) => {
     const b = { id: newId(), type, ...(type === 'text' ? { html: '' } : type === 'heading' ? { text: '' } : type === 'spacer' ? { size: 24 } : type === 'image' ? { width: 'inset' } : {}) };
     if (type === 'product') { const p = await pickProduct(); if (!p) return; Object.assign(b, { title: p.title, price: p.price, image: p.image, url: p.url, cta: 'See it' }); }
-    B.push(b); saveBlocks(); drawBlocks();
-    const last = $$('.blk', main).at(-1); if (last) { last.scrollIntoView({ block: 'center', behavior: 'smooth' }); const ed = editors.get(B.length - 1); if (ed) ed.focus(); else { const f = $('input[data-f]', last); if (f) f.focus(); } }
+    B.splice(at, 0, b); saveBlocks(); drawBlocks();
+    const el = $(`.blk[data-i="${at}"]`, main); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); const ed = editors.get(at); if (ed) ed.focus(); else { const f = $('input[data-f]', el); if (f) f.focus(); } }
   };
+  $('#addBar', main).onclick = ev => { const k = ev.target.closest('[data-add]'); if (k) addBlock(k.dataset.add); };
+  // "Add here" between two blocks: a small menu of block kinds, put in at that spot
+  blocksEl().addEventListener('click', ev => {
+    const ins = ev.target.closest('[data-ins]'); if (!ins) return;
+    ev.stopPropagation(); const at = +ins.dataset.ins, r = ins.getBoundingClientRect();
+    menu(r.left + r.width / 2 - 60, r.bottom + 4, Object.entries(BLOCK_NAMES).map(([k, v]) => ({ label: v, run: () => addBlock(k, at) })));
+  }, true);
 
   /* ---------- who, subject, preview ---------- */
   let pvT = 0, pvWidth = 'desktop';

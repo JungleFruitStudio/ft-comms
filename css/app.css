@@ -561,3 +561,11 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .pitem span { display: flex; flex-direction: column; gap: 2px; }
 @media (max-width: 1100px) { .compose { grid-template-columns: minmax(0, 1fr); } .compose-preview { position: static; } .pv-frame { max-height: none; } }
 @media (max-width: 700px) { .blk-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* "Add here" between two blocks */
+.blk-gap { position: relative; height: 10px; margin: -5px 0; z-index: 1; display: flex; align-items: center; justify-content: center; }
+.blk-ins { opacity: 0; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 999px; padding: 3px 12px; font: 500 12px var(--f-ui); cursor: pointer; transition: opacity .12s; box-shadow: var(--shadow); }
+.blk-ins span::before { content: '+'; margin-right: 5px; font-size: 14px; line-height: 1; }
+.blk-gap:hover .blk-ins, .blk-ins:focus-visible { opacity: 1; }
+.blk-ins:hover { color: var(--ink); border-color: var(--faint); }
+@media (hover: none) { .blk-ins { opacity: .85; } }
