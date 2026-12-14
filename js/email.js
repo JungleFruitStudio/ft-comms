@@ -148,7 +148,7 @@ export function composePage(main, id) {
   const editors = new Map();
   const drawBlocks = () => {
     const wrap = $('#blocks', main); editors.clear();
-    const gap = i => `<div class="blk-gap"><button class="blk-ins" data-ins="${i}" title="Add a block here"><span>Add here</span></button></div>`;
+    const gap = i => `<div class="blk-gap"><button class="blk-ins" data-ins="${i}" title="Add a block here" aria-label="Add a block here">+</button></div>`;
     wrap.innerHTML = B.map((b, i) => (i ? gap(i) : '') + `<div class="blk" data-i="${i}">
       <div class="blk-head"><span class="blk-name">${BLOCK_NAMES[b.type] || b.type}</span><div class="row"><button class="btn small ghost" data-up ${i ? '' : 'disabled'} title="Move up" aria-label="Move up">↑</button><button class="btn small ghost" data-down ${i < B.length - 1 ? '' : 'disabled'} title="Move down" aria-label="Move down">↓</button><button class="btn small ghost" data-x title="Remove this block" aria-label="Remove this block">Remove</button></div></div>
       <div class="blk-body">${blockForm(b, i)}</div></div>`).join('') || '<div class="empty">Nothing in this email yet. Add a block below.</div>';
@@ -214,7 +214,7 @@ export function composePage(main, id) {
   blocksEl().addEventListener('click', ev => {
     const ins = ev.target.closest('[data-ins]'); if (!ins) return;
     ev.stopPropagation(); const at = +ins.dataset.ins, r = ins.getBoundingClientRect();
-    menu(r.left + r.width / 2 - 60, r.bottom + 4, Object.entries(BLOCK_NAMES).map(([k, v]) => ({ label: v, run: () => addBlock(k, at) })));
+    menu(r.left - 50, r.bottom + 6, Object.entries(BLOCK_NAMES).map(([k, v]) => ({ label: v, run: () => addBlock(k, at) })));
   }, true);
 
   /* ---------- who, subject, preview ---------- */
