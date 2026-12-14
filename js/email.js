@@ -149,7 +149,7 @@ export function composePage(main, id) {
   const drawBlocks = () => {
     const wrap = $('#blocks', main); editors.clear();
     const gap = i => `<div class="blk-gap"><button class="blk-ins" data-ins="${i}" title="Add a block here" aria-label="Add a block here">+</button></div>`;
-    wrap.innerHTML = B.map((b, i) => (i ? gap(i) : '') + `<div class="blk" data-i="${i}">
+    wrap.innerHTML = B.map((b, i) => (i ? gap(i) : '') + `<div class="blk" data-i="${i}" data-id="${esc(b.id || '')}">
       <div class="blk-head"><span class="blk-name">${BLOCK_NAMES[b.type] || b.type}</span><div class="row"><button class="btn small ghost" data-up ${i ? '' : 'disabled'} title="Move up" aria-label="Move up">↑</button><button class="btn small ghost" data-down ${i < B.length - 1 ? '' : 'disabled'} title="Move down" aria-label="Move down">↓</button><button class="btn small ghost" data-x title="Remove this block" aria-label="Remove this block">Remove</button></div></div>
       <div class="blk-body">${blockForm(b, i)}</div></div>`).join('') || '<div class="empty">Nothing in this email yet. Add a block below.</div>';
     B.forEach((b, i) => {
@@ -178,6 +178,31 @@ export function composePage(main, id) {
   };
   const blocksEl = () => $('#blocks', main);
   drawBlocks();
+
+  /* ---------- motion: blocks slide to make room instead of popping ---------- */
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const EASE = 'cubic-bezier(.2, .7, .2, 1)', MS = 280;
+  const tops = () => new Map($$('.blk', main).map(el => [el.dataset.id, el.getBoundingClientRect().top]));
+  // grow an element open from nothing, so everything under it slides down
+  const grow = el => { if (!el || still()) return; const h = el.offsetHeight, cs = getComputedStyle(el);
+    el.style.overflow = 'hidden';
+    el.animate([{ height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 },
+      { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, opacity: 1 }],
+      { duration: MS, easing: EASE }).onfinish = () => { el.style.overflow = ''; }; };
+  // close an element up, so everything under it slides up; resolves when it's gone
+  const shrink = el => new Promise(ok => { if (!el || still()) return ok(); const h = el.offsetHeight, cs = getComputedStyle(el);
+    el.style.overflow = 'hidden';
+    const a = el.animate([{ height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, opacity: 1 },
+      { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 }], { duration: MS - 40, easing: EASE, fill: 'forwards' });
+    a.onfinish = ok; });
+  // blocks that changed place glide from where they were to where they are now
+  const glide = before => { if (still()) return; $$('.blk', main).forEach(el => { const was = before.get(el.dataset.id); if (was == null) return;
+    const dy = was - el.getBoundingClientRect().top; if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MS, easing: EASE }); }); };
+  const moveBlock = (from, to) => { const before = tops(); [B[from], B[to]] = [B[to], B[from]]; saveBlocks(); drawBlocks(); glide(before); };
+  const dropBlock = async i => { const el = $(`.blk[data-i="${i}"]`, main), gapEl = el && (el.previousElementSibling && el.previousElementSibling.classList.contains('blk-gap') ? el.previousElementSibling : el.nextElementSibling);
+    await Promise.all([shrink(el), gapEl && gapEl.classList.contains('blk-gap') ? shrink(gapEl) : null]);
+    B.splice(i, 1); saveBlocks(); drawBlocks(); };
+
   blocksEl().addEventListener('input', ev => {
     const f = ev.target.closest('[data-f]'); if (!f) return;
     const i = +ev.target.closest('.blk').dataset.i, b = B[i];
@@ -196,18 +221,20 @@ export function composePage(main, id) {
     const blk = ev.target.closest('.blk'); if (!blk) return; const i = +blk.dataset.i;
     const segBtn = ev.target.closest('[data-seg] button');
     if (segBtn) { B[i][segBtn.parentElement.dataset.seg] = segBtn.dataset.v; $$('button', segBtn.parentElement).forEach(x => x.classList.toggle('on', x === segBtn)); saveBlocks(); return; }
-    if (ev.target.closest('[data-up]') && i > 0) { [B[i - 1], B[i]] = [B[i], B[i - 1]]; saveBlocks(); drawBlocks(); return; }
-    if (ev.target.closest('[data-down]') && i < B.length - 1) { [B[i + 1], B[i]] = [B[i], B[i + 1]]; saveBlocks(); drawBlocks(); return; }
+    if (ev.target.closest('[data-up]') && i > 0) { moveBlock(i, i - 1); return; }
+    if (ev.target.closest('[data-down]') && i < B.length - 1) { moveBlock(i, i + 1); return; }
     if (ev.target.closest('[data-x]')) { const b = B[i], empty = (b.type === 'text' && !String(b.html || '').replace(/<[^>]+>/g, '').trim()) || (b.type === 'heading' && !b.text) || b.type === 'divider' || b.type === 'spacer';
       if (!empty && !await confirmBox('Remove this ' + (BLOCK_NAMES[b.type] || 'block').toLowerCase() + '?', 'Remove', true)) return;
-      B.splice(i, 1); saveBlocks(); drawBlocks(); return; }
+      dropBlock(i); return; }
     if (ev.target.closest('[data-pick]')) { const p = await pickProduct(); if (!p) return; Object.assign(B[i], { title: p.title, price: p.price, image: p.image, url: p.url, cta: B[i].cta || 'See it' }); saveBlocks(); drawBlocks(); }
   });
   const addBlock = async (type, at = B.length) => {
     const b = { id: newId(), type, ...(type === 'text' ? { html: '' } : type === 'heading' ? { text: '' } : type === 'spacer' ? { size: 24 } : type === 'image' ? { width: 'inset' } : {}) };
     if (type === 'product') { const p = await pickProduct(); if (!p) return; Object.assign(b, { title: p.title, price: p.price, image: p.image, url: p.url, cta: 'See it' }); }
     B.splice(at, 0, b); saveBlocks(); drawBlocks();
-    const el = $(`.blk[data-i="${at}"]`, main); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); const ed = editors.get(at); if (ed) ed.focus(); else { const f = $('input[data-f]', el); if (f) f.focus(); } }
+    const el = $(`.blk[data-i="${at}"]`, main);
+    if (el) { grow(el); const g = el.previousElementSibling && el.previousElementSibling.classList.contains('blk-gap') ? el.previousElementSibling : (at === 0 ? el.nextElementSibling : null); if (g && g.classList.contains('blk-gap')) grow(g); }
+    if (el) { if (at === B.length - 1) el.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' }); const ed = editors.get(at); if (ed) ed.focus(); else { const f = $('input[data-f]', el); if (f) f.focus(); } }
   };
   $('#addBar', main).onclick = ev => { const k = ev.target.closest('[data-add]'); if (k) addBlock(k.dataset.add); };
   // "Add here" between two blocks: a small menu of block kinds, put in at that spot
