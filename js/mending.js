@@ -30,7 +30,7 @@ export function mendingPage(main) {
     return m; };
   const themes = [...tally('mend: ')].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const nightMap = tally('night: ');
-  const nights = DAYS.filter(d => nightMap.has('night: ' + d) || ['mon', 'tue', 'wed', 'thu', 'fri'].includes(d)).map(d => ['night: ' + d, nightMap.get('night: ' + d) || 0]);
+  const nights = DAYS.map(d => ['night: ' + d, nightMap.get('night: ' + d) || 0]);
   const sources = [...tally('via: ')].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const noSource = guests.filter(p => !(p.tags || []).some(t => t.startsWith('via: '))).length;
   const hoods = new Map();
@@ -72,7 +72,7 @@ export function mendingPage(main) {
     ${guests.length ? `
     <div class="mn-grid">
       ${panel('What they’d love to mend', 'From the boxes on the sign-up form. People can tick several.', themes.length ? bars(themes, maxOf(themes), t => cap(t.slice(6))) : '<p class="small muted">Nobody has ticked a box yet.</p>')}
-      ${panel('Best weeknight', 'From the thank-you page.', bars(nights, maxOf(nights), t => DAY_NAMES[t.slice(7)] || t))}
+      ${panel('Best night', 'From the thank-you page.', bars(nights, maxOf(nights), t => DAY_NAMES[t.slice(7)] || t))}
       ${panel('Where they came from', 'From the tagged link they used.', sourceRows.length ? sourceRows.map(r => bars([r], maxOf(sourceRows), t => cap(t.slice(5)), r[0] ? 'tag' : 'nosource')).join('') : '')}
       ${panel('Neighborhoods', 'As people typed them on the thank-you page.', hoodRows.length ? bars(hoodRows, maxOf(hoodRows), x => x, 'hood') : '<p class="small muted">No neighborhoods yet.</p>')}
     </div>
