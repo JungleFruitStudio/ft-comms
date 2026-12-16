@@ -568,3 +568,14 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .blk-gap:hover::before { border-color: var(--line); }
 .blk-ins { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); color: var(--muted); font: 400 18px/1 var(--f-ui); display: grid; place-items: center; padding: 0 0 2px; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
 .blk-ins:hover, .blk-ins:focus-visible { color: #fff; background: var(--ink); border-color: var(--ink); }
+
+/* ---------- History ---------- */
+.hi-line { line-height: 1.45; overflow-wrap: anywhere; }
+.hi-line a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
+.hi-details { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.hi-f { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.hi-f.one { grid-template-columns: minmax(90px, 160px) minmax(0, 1fr); }
+.hi-f b { font-weight: 600; color: var(--muted); text-transform: capitalize; }
+.hi-f span { overflow-wrap: anywhere; }
+.hi-arrow { color: var(--faint); }
+@media (max-width: 860px) { .hi-f, .hi-f.one { grid-template-columns: 1fr; gap: 2px; } .hi-arrow { display: none; } }

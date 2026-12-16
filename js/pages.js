@@ -1,5 +1,5 @@
 // The smaller pages: organizations, segments (saved filters), messages, and settings.
-import { state, org, segment, create, update, remove, recent, timelineOf, person, saveSetting, isAdmin, api } from './db.js';
+import { sb, state, org, segment, create, update, remove, recent, timelineOf, person, saveSetting, isAdmin, api } from './db.js';
 import { $, $$, esc, toast, confirmBox, promptBox, modal } from './ui.js';
 import { tagBox, newPerson, introLabels, introField } from './people.js';
 import { entryBody } from './rich.js';
@@ -235,7 +235,19 @@ export async function settingsPage(main) {
       ${admin ? '<div class="row end"><button class="btn primary" id="go">Save</button></div>' : ''}</div></div>
     <div class="panel"><div class="row between"><h3>Shopify</h3>${admin ? '<button class="btn small" id="sync" hidden>Sync now</button>' : ''}</div>
       <p class="muted" id="shop">Checking Shopify</p>
-      <p class="small muted">Customers become people here and their orders land on their timelines, every 15 minutes. Someone who unsubscribes here is unsubscribed in Shopify too; nothing else is changed there.</p></div>`;
+      <p class="small muted">Customers become people here and their orders land on their timelines, every 15 minutes. Someone who unsubscribes here is unsubscribed in Shopify too; nothing else is changed there.</p></div>
+    <div class="panel"><div class="row between"><h3>Backup</h3>${admin ? '<button class="btn small" id="bk">Back up now</button>' : ''}</div>
+      <p class="muted" id="bkNote">Checking the last backup</p>
+      <p class="small muted">Every night at midnight (New York time), everything in FT Comms is saved as one file to its own Cloudflare R2 bucket. Each backup is a new file; old ones are never overwritten. Every change anyone makes is also kept in <a href="#/history">History</a>.</p></div>`;
+  const bkNote = async () => { const n = $('#bkNote', main); if (!n) return;
+    const { data } = await sb.from('ftc_settings').select('value').eq('key', 'backup').maybeSingle(); const b = data && data.value;
+    n.textContent = !b ? 'No backup has run yet.'
+      : b.ok ? `Last backup ${M.when(b.at)} (${b.by}): ${b.key}, ${Math.max(1, Math.round(b.bytes / 1024))} KB.`
+      : `The last backup, ${M.when(b.at)}, didn’t go through: ${b.error}`; };
+  bkNote();
+  const bk = $('#bk', main); if (bk) bk.onclick = async () => { bk.disabled = true; bk.textContent = 'Backing up';
+    try { await api('backup', {}); toast('Backed up.'); } catch (er) { toast('The backup didn’t go through: ' + er.message, 'error'); }
+    bk.disabled = false; bk.textContent = 'Back up now'; bkNote(); };
   if (admin) $('#go', main).onclick = async () => { const v = { from_name: $('#fn', main).value.trim(), from_email: M.normEmail($('#fe', main).value), reply_to: M.normEmail($('#rt', main).value), address: $('#ad', main).value.trim() };
     if (v.from_email && !M.okEmail(v.from_email)) return toast('The from address doesn’t look right.', 'error');
     try { await saveSetting('sender', v); toast('Saved.'); } catch (er) { toast('Couldn’t save: ' + er.message, 'error'); } };

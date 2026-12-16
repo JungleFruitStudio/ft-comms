@@ -19,6 +19,9 @@
   "api/send-sample.js": {
    "maxDuration": 30,
    "includeFiles": "js/render.mjs"
+  },
+  "api/backup.js": {
+   "maxDuration": 60
   }
  },
  "headers": [

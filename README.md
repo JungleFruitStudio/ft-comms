@@ -52,6 +52,17 @@ sign-in, the same look.
   bar to narrow the guest list, and save that as a segment. Tick people in the guest list to take them off it (removes the
   guest-list tags and `ext.mending_nights`; the person stays) or to delete them outright, e.g. test sign-ups. While `ftc_settings.mending_nights.test_inbox` is set, every
   confirmation goes to that address instead (development only).
+- **History**: every insert, change and delete in the `ftc_*` tables goes into `ftc_history` (trigger `ftc_history_log`):
+  who (`actor`, from the signed-in FTS person), or what made it (`via`: the database function, e.g. `ftc_signup`,
+  `ftc_shopify_ingest`, `fte_events`), the row's name (`label`) and, for a change, `{field: [old, new]}` (`updated_at` and
+  `last_contact_at` are left out; additions and deletions keep the whole row). It can't be changed or deleted by anyone
+  (a trigger refuses). The History page (`js/history.js`) reads it.
+- **Backup**: every night at midnight New York time, `api/backup.js` saves everything in `ftc_*` (not `ftc_private`) as
+  one gzipped JSON file to FT Comms' own Cloudflare R2 bucket, `ft-comms/<year>/<date>_<time>.json.gz`, always a new file.
+  The timer `ftc-backup` calls it at 04:00 and 05:00 UTC and the one that lands on midnight runs. The data comes from
+  `ftc_backup_dump`; the result goes to `ftc_settings.backup` and shows in Settings, where an admin can back up now.
+  Env: `R2_BACKUP_ACCOUNT_ID`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`, `R2_BACKUP_BUCKET`. This is on top
+  of the hourly FT backup (which goes to Studio's bucket).
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
 - **Code**: plain JavaScript modules, no build step. `js/app.js` (sign-in, pages), `js/home.js` (Home: follow-ups due this week), `js/db.js` (database),

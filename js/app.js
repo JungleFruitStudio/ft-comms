@@ -11,6 +11,7 @@ import { orgsPage, orgPage, segmentsPage, segmentPage, messagesPage, settingsPag
 import { emailPage, composePage } from './email.js';
 import { importPage } from './importer.js';
 import { mendingPage } from './mending.js';
+import { historyPage } from './history.js';
 
 const main = $('#main');
 drawIcons();
@@ -78,6 +79,7 @@ const PAGES = [
   [/^email\/([\w-]+)$/, 'email', m => composePage(main, m[1])],
   [/^messages$/, 'messages', () => messagesPage(main)],
   [/^import$/, 'people', () => importPage(main)],
+  [/^history$/, 'history', () => historyPage(main)],
   [/^settings$/, 'settings', () => settingsPage(main)],
 ];
 export async function route() {

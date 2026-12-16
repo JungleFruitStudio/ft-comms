@@ -11,6 +11,7 @@ export const ICONS = {
   messages: svg('<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>'),
   import: svg('<path d="M8 2.5V10M5 7.5l3 3 3-3M3 13.5h10"/>'),
   settings: svg('<path d="M2.5 5h11M2.5 11h11"/><circle cx="6" cy="5" r="1.6" fill="var(--paper, #fff)"/><circle cx="10" cy="11" r="1.6" fill="var(--paper, #fff)"/>'),
+  history: svg('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.4"/>'),
   make: svg('<path d="M8 3v10M3 8h10"/>'),
   back: svg('<path d="M9.5 3.5L5 8l4.5 4.5"/>'),
 };
