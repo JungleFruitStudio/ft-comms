@@ -82,7 +82,7 @@ export function peoplePage(main) {
       <select class="input" id="tag"><option value="">All tags</option>${tags.map(t => `<option ${t === view.tag ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <select class="input" id="seg"><option value="">No segment</option>${state.segments.map(s => `<option value="${s.id}" ${s.id === view.seg ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <span class="count grow" id="count"></span>
-      <span class="row" id="bulk" hidden><button class="btn small" id="bTag">Add a tag</button><button class="btn small" id="bMail">Email them</button><button class="btn small ghost" id="bNone">Clear</button></span>
+      <span class="row" id="bulk" hidden><button class="btn small" id="bTag">Add a tag</button><button class="btn small" id="bMail">Email them</button><button class="btn small danger" id="bDel" title="Deletes the selected people and their whole timelines from FT Comms.">Delete</button><button class="btn small ghost" id="bNone">Clear</button></span>
     </div>
     <div id="list"></div>`;
   const th = (k, label, cls = '') => `<th class="sortable ${cls} ${view.sort === k ? 'on' : ''}" data-sort="${k}" title="Sort by ${label.toLowerCase()}">${label}<span class="arrow">${view.sort === k ? (view.dir === -1 ? '↓' : '↑') : ''}</span></th>`;
@@ -114,6 +114,12 @@ export function peoplePage(main) {
     $('#go', m.el).onclick = async () => { if (!add.length) return m.close();
       try { for (const id of picked) await listPerson(id, 'tags', add, []); toast('Tagged.'); } catch (er) { toast('Couldn’t tag everyone: ' + er.message, 'error'); }
       m.close(); peoplePage(main); };
+  };
+  $('#bDel', main).onclick = async () => {
+    const n = picked.size, who = n === 1 ? M.fullName(person([...picked][0])) || '1 person' : n + ' people';
+    if (!await confirmBox(`Delete ${who} and ${n === 1 ? 'their' : 'their whole'} timeline${n === 1 ? '' : 's'}? This can’t be undone.`, 'Delete', true)) return;
+    let failed = 0; for (const id of [...picked]) { try { await remove('people', id); picked.delete(id); } catch (er) { failed++; } }
+    toast(failed ? `Couldn’t delete ${failed}. Try again.` : (n === 1 ? 'Deleted.' : `Deleted ${n} people.`), failed ? 'error' : ''); peoplePage(main);
   };
   $('#bMail', main).onclick = async () => {
     try { const em = await create('emails', { kind: 'direct', to_ids: [...picked] }); picked.clear(); location.hash = '#/email/' + em.id; } catch (er) { toast('Couldn’t start the email: ' + er.message, 'error'); }
