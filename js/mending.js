@@ -3,8 +3,8 @@
 //   tags  "mending nights guest list", "mend: <theme>", "night: <day>", "via: <source>"
 //   ext.mending_nights  { signed_up_at, neighborhood, themes, nights, source }
 // Clicking a bar narrows the guest list to the people it counts; "Save as segment" keeps that as a segment to email.
-import { state, create } from './db.js';
-import { $, esc, toast } from './ui.js';
+import { state, create, update, remove, listPerson } from './db.js';
+import { $, esc, toast, confirmBox } from './ui.js';
 import * as M from './model.js';
 
 const LIST_TAG = 'mending nights guest list';
@@ -16,6 +16,15 @@ const joined = p => mn(p).signed_up_at || p.created_at;
 const hoodKey = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 let filter = null;   // { kind: 'tag' | 'hood' | 'nosource', value, label }
+const picked = new Set();   // ids ticked in the guest list (to take off the list, or delete)
+
+// The guest-list tags a sign-up adds. Taking someone off the list removes these and ext.mending_nights; the person,
+// their other tags and their timeline stay.
+const listTags = p => (p.tags || []).filter(t => t === LIST_TAG || /^(mend|night|via): /.test(t));
+async function takeOff(p) {
+  const tags = listTags(p); if (tags.length) await listPerson(p.id, 'tags', [], tags);
+  if (p.ext && p.ext.mending_nights) { const { mending_nights, ...ext } = p.ext; await update('people', p.id, { ext }); }
+}
 
 export function mendingPage(main) {
   const guests = state.people.filter(p => (p.tags || []).includes(LIST_TAG)).sort((a, b) => String(joined(b)).localeCompare(String(joined(a))));
@@ -57,6 +66,8 @@ export function mendingPage(main) {
     : filter.kind === 'hood' ? hoodKey(mn(p).neighborhood) === filter.value
     : filter.kind === 'nosource' ? !(p.tags || []).some(t => t.startsWith('via: ')) : true);
   const tagsOf = (p, prefix) => (p.tags || []).filter(t => t.startsWith(prefix)).map(t => t.slice(prefix.length));
+  for (const id of [...picked]) if (!shown.some(p => p.id === id)) picked.delete(id);
+  const n = picked.size, who = n === 1 ? '1 person' : n + ' people';
 
   main.innerHTML = `
     <div class="head"><div><h1>Mending <em>Nights</em></h1><p>The guest list from foreigntongues.com and what people told us when they signed up.</p></div>
@@ -79,11 +90,12 @@ export function mendingPage(main) {
 
     <div class="panel">
       <div class="row between mn-list-head">
-        <h3>${filter ? esc(filter.label) : 'Everyone on the guest list'} <span class="count">${shown.length}</span></h3>
-        <div class="row">${filter ? `<button class="btn small ghost" id="mnClear">Show everyone</button>${filter.kind === 'tag' ? '<button class="btn small" id="mnSeg">Save as segment</button>' : ''}` : ''}</div>
+        <h3>${filter ? esc(filter.label) : 'Everyone on the guest list'} <span class="count">${n ? `${n} selected of ${shown.length}` : shown.length}</span></h3>
+        <div class="row">${n ? `<button class="btn small" id="mnOff" title="Removes the guest-list tags and answers. The person and their timeline stay in FT Comms.">Take off the guest list</button><button class="btn small danger" id="mnDel" title="Deletes the person and their whole timeline from FT Comms.">Delete</button><button class="btn small ghost" id="mnNone">Clear</button>` : ''}${filter ? `<button class="btn small ghost" id="mnClear">Show everyone</button>${filter.kind === 'tag' ? '<button class="btn small" id="mnSeg">Save as segment</button>' : ''}` : ''}</div>
       </div>
-      <table class="table ptable"><thead><tr><th>Name</th><th>Email</th><th class="opt">Would love to mend</th><th class="opt">Nights</th><th class="opt">Neighborhood</th><th class="opt">Came from</th><th class="opt">Joined</th></tr></thead>
+      <table class="table ptable"><thead><tr><th class="sel"><input type="checkbox" id="mnAll" aria-label="Select everyone shown" ${shown.length && shown.every(p => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Email</th><th class="opt">Would love to mend</th><th class="opt">Nights</th><th class="opt">Neighborhood</th><th class="opt">Came from</th><th class="opt">Joined</th></tr></thead>
       <tbody>${shown.map(p => `<tr data-id="${p.id}">
+        <td class="sel"><input type="checkbox" data-pick ${picked.has(p.id) ? 'checked' : ''} aria-label="Select ${esc(M.fullName(p))}"></td>
         <td class="name">${esc(M.fullName(p))}${p.unsubscribed_at ? ' <span class="chip grey">Unsubscribed</span>' : ''}</td>
         <td>${esc((p.emails || [])[0] || '')}</td>
         <td class="opt">${esc(tagsOf(p, 'mend: ').join(', '))}</td>
@@ -101,6 +113,21 @@ export function mendingPage(main) {
       mendingPage(main); return;
     }
     if (e.target.closest('#mnClear')) { filter = null; mendingPage(main); return; }
+    if (e.target.closest('#mnAll')) { const on = e.target.checked; for (const p of shown) on ? picked.add(p.id) : picked.delete(p.id); mendingPage(main); return; }
+    if (e.target.closest('#mnNone')) { picked.clear(); mendingPage(main); return; }
+    if (e.target.closest('#mnOff')) {
+      if (!await confirmBox(`Take ${who} off the guest list? They stay in FT Comms with their other tags and timeline.`, 'Take off')) return;
+      let failed = 0; for (const id of [...picked]) { const p = state.people.find(x => x.id === id); try { if (p) await takeOff(p); picked.delete(id); } catch (er) { failed++; } }
+      toast(failed ? `Couldn’t take ${failed} off the list. Try again.` : 'Taken off the guest list.', failed ? 'error' : ''); mendingPage(main); return;
+    }
+    if (e.target.closest('#mnDel')) {
+      if (!await confirmBox(`Delete ${who} and their whole timeline from FT Comms? This can’t be undone.`, 'Delete', true)) return;
+      let failed = 0; for (const id of [...picked]) { try { await remove('people', id); picked.delete(id); } catch (er) { failed++; } }
+      toast(failed ? `Couldn’t delete ${failed}. Try again.` : 'Deleted.', failed ? 'error' : ''); mendingPage(main); return;
+    }
+    const tick = e.target.closest('td.sel');
+    if (tick) { const tr = tick.closest('tr[data-id]'), box = tick.querySelector('[data-pick]'); if (!tr) return;
+      const on = e.target === box ? box.checked : !picked.has(tr.dataset.id); on ? picked.add(tr.dataset.id) : picked.delete(tr.dataset.id); mendingPage(main); return; }
     if (e.target.closest('#mnSeg') && filter) {
       try {
         const s = await create('segments', { name: 'Mending Nights: ' + filter.label, rules: { ...M.emptyRules(), all: [LIST_TAG, filter.value] } });

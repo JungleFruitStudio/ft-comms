@@ -49,7 +49,8 @@ sign-in, the same look.
   Settings' table under the key `mending_nights` ({subject, body}). The thank-you page's two questions go to
   `ftc_signup_answers` with the token from the sign-up (`night: tue` tags, `ext.mending_nights.neighborhood`).
   The Mending Nights page (`js/mending.js`) adds it all up: counts per theme, weeknight, source and neighborhood; click a
-  bar to narrow the guest list, and save that as a segment. While `ftc_settings.mending_nights.test_inbox` is set, every
+  bar to narrow the guest list, and save that as a segment. Tick people in the guest list to take them off it (removes the
+  guest-list tags and `ext.mending_nights`; the person stays) or to delete them outright, e.g. test sign-ups. While `ftc_settings.mending_nights.test_inbox` is set, every
   confirmation goes to that address instead (development only).
 - **Texts**: not connected yet. The plan is a small helper on one Mac that copies conversations with people in the
   registry into `ftc_timeline` (`text_in` / `text_out`), matched by phone number. Until then texts are logged by hand.
