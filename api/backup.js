@@ -44,9 +44,9 @@ module.exports = async (req, res) => {
   const cron = String(req.headers['x-ftc-cron'] || '') || null;
   let who = null;
   if (!cron) { who = await person(req); if (!who) return send(res, 401, { error: 'Please sign in again.' }); if (who.role !== 'admin') return send(res, 403, { error: 'Only an admin can start a backup.' }); }
-  await readJson(req);
+  const body = await readJson(req);
   const t = nyParts();
-  if (cron && t.hour !== '00') return send(res, 200, { ok: true, skipped: 'Not midnight in New York.' });
+  if (cron && t.hour !== '00' && !body.now) return send(res, 200, { ok: true, skipped: 'Not midnight in New York.' });   // ({now: true} runs it anyway)
 
   const token = who ? who.token : null, s = cron;
   const st = { at: new Date().toISOString(), by: who ? (who.name || who.email) : 'Nightly backup' };
