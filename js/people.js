@@ -14,14 +14,16 @@ try { Object.assign(view, JSON.parse(localStorage.getItem('ftc.view') || '{}'));
 const remember = () => { try { localStorage.setItem('ftc.view', JSON.stringify(view)); } catch (e) {} };
 const picked = new Set();
 
-/* a box of tags: chips with ×, type and press Enter (or pick a suggestion) to add */
-export function tagBox(el, values, suggestions, onChange, placeholder = 'Add a tag') {
+/* a box of tags: chips with ×, type and press Enter (or pick a suggestion) to add. On people the automatic tags can't be
+   added or removed by hand; pickAuto lets a segment's rules use them */
+export function tagBox(el, values, suggestions, onChange, placeholder = 'Add a tag', pickAuto = false) {
+  const auto = t => !pickAuto && M.AUTO_TAGS[t];
   const id = 'dl' + Math.random().toString(36).slice(2, 8);
   const draw = () => {
-    el.innerHTML = `<div class="chips chipbox">${values.map((t, i) => `<span class="chip grey">${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')}<input list="${id}" placeholder="${esc(placeholder)}"><datalist id="${id}">${suggestions.filter(s => !values.includes(s)).map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>`;
+    el.innerHTML = `<div class="chips chipbox">${values.map((t, i) => `<span class="chip grey"${auto(t) ? ` title="${esc(auto(t))}">${esc(t)}` : `>${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">×</button>`}</span>`).join('')}<input list="${id}" placeholder="${esc(placeholder)}"><datalist id="${id}">${suggestions.filter(s => !values.includes(s) && !auto(s)).map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>`;
     const inp = $('input', el);
-    const add = () => { const v = inp.value.trim().toLowerCase(); if (!v) return; inp.value = ''; if (!values.includes(v)) { values.push(v); onChange(values); } draw(); $('input', el).focus(); };
-    inp.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } if (e.key === 'Backspace' && !inp.value && values.length) { values.pop(); onChange(values); draw(); $('input', el).focus(); } };
+    const add = () => { const v = inp.value.trim().toLowerCase(); if (!v) return; inp.value = ''; if (auto(v)) toast(`“${v}” is added automatically, so it can’t be added by hand.`); else if (!values.includes(v)) { values.push(v); onChange(values); } draw(); $('input', el).focus(); };
+    inp.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } if (e.key === 'Backspace' && !inp.value && values.length && !auto(values[values.length - 1])) { values.pop(); onChange(values); draw(); $('input', el).focus(); } };
     inp.onchange = add;
     $$('[data-i]', el).forEach(b => b.onclick = () => { values.splice(+b.dataset.i, 1); onChange(values); draw(); });
   };

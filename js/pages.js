@@ -197,7 +197,7 @@ export function segmentPage(main, id) {
     $('#who', main).innerHTML = hit.length ? `<table class="table ptable"><tbody>${hit.slice(0, 200).map(p => `<tr data-id="${p.id}"><td class="name">${esc(M.fullName(p))}</td><td>${esc((p.emails || [])[0] || M.fmtPhone((p.phones || [])[0]))}</td><td class="when">${esc(M.ago(p.last_contact_at))}</td></tr>`).join('')}</tbody></table>${hit.length > 200 ? '<p class="muted small">Showing the first 200.</p>' : ''}` : `<p class="muted small">Nobody matches these rules.</p>`; };
   draw();
   const changed = () => { draw(); save(); };
-  for (const k of ['any', 'all', 'none']) tagBox($('#' + k, main), r[k], tags, changed, 'Pick or type a tag');
+  for (const k of ['any', 'all', 'none']) tagBox($('#' + k, main), r[k], tags, changed, 'Pick or type a tag', true);
   $$('[data-ok]', main).forEach(b => b.onchange = () => { r.orgKinds = $$('[data-ok]', main).filter(x => x.checked).map(x => x.dataset.ok); changed(); });
   $('#reach', main).onchange = e => { r.reach = e.target.value; changed(); }; $('#consent', main).onchange = e => { r.consent = e.target.value; changed(); };
   $('#quiet', main).oninput = e => { r.quietDays = e.target.value === '' ? '' : Math.max(0, +e.target.value); changed(); }; $('#active', main).oninput = e => { r.activeDays = e.target.value === '' ? '' : Math.max(0, +e.target.value); changed(); };

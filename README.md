@@ -33,6 +33,11 @@ sign-in, the same look.
   (`ftc_sync_event`, run by a trigger on `fte_events`; links in `ftc_event_links`, read through the view
   `ftc_event_people`). People are matched by email, then phone, then name; nothing in FT Events is changed. A segment
   can pick an event's guests or team (`rules.event`), and Email offers them directly under "To".
+- **Automatic tags**: `repeat customer` (two or more orders, from Squarespace or Shopify; cancelled, voided and fully
+  refunded ones don't count) and `repeat event guest` (on the guest list of two or more events; cancellations, no-shows and
+  team don't count, a booking for a coming event does). `ftc_auto_tags` works them out from the timeline; triggers on
+  `ftc_timeline` and on `ftc_people.tags` keep them right, so they can't be added or removed by hand (`AUTO_TAGS` in
+  `js/model.js`). Segments can use them like any tag.
 - **Shopify**: customers and orders flow in every 15 minutes (`api/shopify.js`, started by the database timer
   `ftc-shopify`; `ftc_shopify_ingest` matches people by Shopify id, then email, then phone). Shopify stays the source
   of truth for orders; FT Comms for people. The only thing written to Shopify is an unsubscribe. Env:

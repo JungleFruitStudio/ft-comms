@@ -1,6 +1,8 @@
 // What FT Comms knows about its own data, with no page or database in it: names, tidy emails and phone numbers,
 // which people a segment's rules pick, reading a spreadsheet file, and turning an email's text into a page.
 export const ROLES = ['customer', 'event guest', 'boutique owner', 'boutique staff', 'buyer', 'manufacturer', 'consultant', 'press', 'team'];
+// tags the database adds and takes off by itself (ftc_auto_tags), and why someone has them
+export const AUTO_TAGS = { 'repeat customer': 'Added automatically: two or more orders.', 'repeat event guest': 'Added automatically: a guest at two or more events.' };
 export const ORG_KINDS = [['boutique', 'Boutique'], ['manufacturer', 'Manufacturer'], ['consultancy', 'Consultancy'], ['press', 'Press'], ['venue', 'Venue'], ['other', 'Other']];
 export const KINDS = { note: 'Note', email_out: 'Email sent', email_in: 'Email received', text_out: 'Text sent', text_in: 'Text received', call: 'Call', meeting: 'Met in person', event: 'Event', order: 'Order' };
 
@@ -19,7 +21,7 @@ export function fmtPhone(p) {
 }
 // "a, b; c" -> ['a','b','c'], cleaned with fn, without repeats or blanks
 export const list = (s, fn = x => x.trim()) => [...new Set(String(s || '').split(/[,;\n]+/).map(fn).filter(Boolean))];
-export const allTags = people => [...new Set([...ROLES, ...people.flatMap(p => p.tags || [])])].sort((a, b) => a.localeCompare(b));
+export const allTags = people => [...new Set([...ROLES, ...Object.keys(AUTO_TAGS), ...people.flatMap(p => p.tags || [])])].sort((a, b) => a.localeCompare(b));
 
 export function when(iso) {
   if (!iso) return ''; const d = new Date(iso), now = new Date(), days = Math.floor((now - d) / 864e5);
