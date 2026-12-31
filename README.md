@@ -44,6 +44,9 @@ sign-in, the same look.
   `ftc-shopify`; `ftc_shopify_ingest` matches people by Shopify id, then email, then phone). Shopify stays the source
   of truth for orders; FT Comms for people. The only thing written to Shopify is an unsubscribe. Env:
   `FT_SHOPIFY_CLIENT_ID`, `FT_SHOPIFY_CLIENT_SECRET` (shared variables in Vercel, linked to this project), `FT_SHOPIFY_SHOP` (optional).
+- **Short links for FT Events**: `api/links.js` makes and updates redirects on foreigntongues.com (`/knits/sms2` to the
+  tagged long link) for the Share links card in FT Events, with this app's Shopify sign-in. Needs the scopes
+  `read_online_store_navigation` and `write_online_store_navigation`. It never touches a path the event didn't make.
 - **Two people at once**: people, organizations and timeline entries come in live (`listen` in `js/db.js`; `ftc_orgs`
   is in the realtime publication too). Open pages follow other people's saves except in the field being typed in, and
   ask before replacing a field someone else changed meanwhile (`js/live.js`). Tags, emails and phones are changed by
