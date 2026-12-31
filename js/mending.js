@@ -1,7 +1,7 @@
 // Mending Nights: everyone on the guest list (the sign-up form on foreigntongues.com/pages/mending-nights) and what
 // they told us. Read from the people already loaded, so it's always current:
 //   tags  "mending nights guest list", "mend: <theme>", "night: <day>", "via: <source>"
-//   ext.mending_nights  { signed_up_at, neighborhood, themes, nights, source }
+//   ext.mending_nights  { signed_up_at, neighborhood, themes, nights, source, utm: { source, campaign (the event's part of the link) } }
 // Clicking a bar narrows the guest list to the people it counts; "Save as segment" keeps that as a segment to email.
 import { state, create, update, remove, listPerson } from './db.js';
 import { $, esc, toast, confirmBox } from './ui.js';
@@ -13,9 +13,10 @@ const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thurs
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const mn = p => (p.ext && p.ext.mending_nights) || {};
 const joined = p => mn(p).signed_up_at || p.created_at;
+const eventOf = p => (mn(p).utm && mn(p).utm.campaign) || '';   // the event whose link they used
 const hoodKey = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-let filter = null;   // { kind: 'tag' | 'hood' | 'nosource', value, label }
+let filter = null;   // { kind: 'tag' | 'hood' | 'event' | 'nosource', value, label }
 const picked = new Set();   // ids ticked in the guest list (to take off the list, or delete)
 
 // The guest-list tags a sign-up adds. Taking someone off the list removes these and ext.mending_nights; the person,
@@ -42,6 +43,8 @@ export function mendingPage(main) {
   const nights = DAYS.map(d => ['night: ' + d, nightMap.get('night: ' + d) || 0]);
   const sources = [...tally('via: ')].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const noSource = guests.filter(p => !(p.tags || []).some(t => t.startsWith('via: '))).length;
+  const events = new Map(); for (const p of guests) { const e = eventOf(p); if (e) events.set(e, (events.get(e) || 0) + 1); }
+  const eventRows = [...events].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([e, n]) => [e, n, e]);
   const hoods = new Map();
   for (const p of guests) { const h = mn(p).neighborhood; if (!h) continue; const k = hoodKey(h);
     const cur = hoods.get(k) || { label: String(h).trim(), n: 0 }; cur.n++; hoods.set(k, cur); }
@@ -64,6 +67,7 @@ export function mendingPage(main) {
   const shown = !filter ? guests : guests.filter(p =>
     filter.kind === 'tag' ? (p.tags || []).includes(filter.value)
     : filter.kind === 'hood' ? hoodKey(mn(p).neighborhood) === filter.value
+    : filter.kind === 'event' ? eventOf(p) === filter.value
     : filter.kind === 'nosource' ? !(p.tags || []).some(t => t.startsWith('via: ')) : true);
   const tagsOf = (p, prefix) => (p.tags || []).filter(t => t.startsWith(prefix)).map(t => t.slice(prefix.length));
   for (const id of [...picked]) if (!shown.some(p => p.id === id)) picked.delete(id);
@@ -85,6 +89,7 @@ export function mendingPage(main) {
       ${panel('What they’d love to mend', 'From the boxes on the sign-up form. People can tick several.', themes.length ? bars(themes, maxOf(themes), t => cap(t.slice(6))) : '<p class="small muted">Nobody has ticked a box yet.</p>')}
       ${panel('Best night', 'From the thank-you page.', bars(nights, maxOf(nights), t => DAY_NAMES[t.slice(7)] || t))}
       ${panel('Where they came from', 'From the tagged link they used.', sourceRows.length ? sourceRows.map(r => bars([r], maxOf(sourceRows), t => cap(t.slice(5)), r[0] ? 'tag' : 'nosource')).join('') : '')}
+      ${panel('Which event’s link', 'The event name in the link, from Share links in FT Events.', eventRows.length ? bars(eventRows, maxOf(eventRows), x => x, 'event') : '<p class="small muted">Nobody has signed up from an event’s link yet.</p>')}
       ${panel('Neighborhoods', 'As people typed them on the thank-you page.', hoodRows.length ? bars(hoodRows, maxOf(hoodRows), x => x, 'hood') : '<p class="small muted">No neighborhoods yet.</p>')}
     </div>
 
@@ -101,7 +106,7 @@ export function mendingPage(main) {
         <td class="opt">${esc(tagsOf(p, 'mend: ').join(', '))}</td>
         <td class="opt">${esc(tagsOf(p, 'night: ').map(cap).join(', '))}</td>
         <td class="opt">${esc(mn(p).neighborhood || '')}</td>
-        <td class="opt">${esc(tagsOf(p, 'via: ').join(', '))}</td>
+        <td class="opt">${esc([tagsOf(p, 'via: ').join(', '), eventOf(p)].filter(Boolean).join(' · '))}</td>
         <td class="opt when">${esc(M.when(joined(p)))}</td></tr>`).join('')}</tbody></table>
     </div>` : `<div class="empty">Nobody is on the guest list yet. Sign-ups from the Mending Nights page show up here as they come in.</div>`}`;
 
