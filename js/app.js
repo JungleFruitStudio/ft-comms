@@ -3,6 +3,7 @@ import { sb, join, state, loadAll, loadEvents, eventsOf, eventById, listen, writ
 import { useEvents } from './model.js';
 import { drawIcons } from './icons.js';
 import { BUILD } from './build.js';
+import { framed, tell, fromMaison } from './maison.js';
 import { $, $$ } from './ui.js';
 import { peoplePage, personPage } from './people.js';
 import { homePage, refreshCount } from './home.js';
@@ -37,7 +38,7 @@ $('#gateForm').onsubmit = async e => {
   } catch (er) { $('#gNote').textContent = /invalid login/i.test(er.message || '') ? 'That email and password don’t match.' : (er.message || String(er)); }
   btn.disabled = false;
 };
-$('#signOut').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
+$('#signOut').onclick = async () => { await sb.auth.signOut(); if (tell('signout')) return; location.hash = '#/'; location.reload(); };
 
 async function start() {
   if (started || starting) return; starting = true;
@@ -45,14 +46,15 @@ async function start() {
   catch (e) { starting = false; const m = e.message;
     if (m === 'not_set_up') return gate('FT Comms’ tables aren’t in the database yet.');
     if (m !== 'not_allowed') return gate(m);
-    await sb.auth.signOut();
+    tell('denied'); await sb.auth.signOut({ scope: 'local' });
     return gate('This account can’t use FT Comms yet. Ask an FT Social admin to invite you.');
   }
-  started = true;
+  started = true; tell('in');
   $('#gate').hidden = true; $('#app').hidden = false;
   $('#meName').textContent = state.me.name || state.me.email; $('#meRole').textContent = state.me.role === 'admin' ? 'Admin' : 'Creator'; $('#build').textContent = 'Build ' + BUILD;
   listen((table, ev, row) => { liveChange(table, ev, row); if (table !== 'ftc_timeline') other(); }); route();
 }
+if (framed) await fromMaison(sb);
 sb.auth.onAuthStateChange((evn, session) => {
   if (evn === 'PASSWORD_RECOVERY') { $('#app').hidden = true; $('#gate').hidden = false; setMode('newpw'); return; }
   if (evn === 'SIGNED_IN' && session && !started && mode !== 'newpw') setTimeout(start, 0);
