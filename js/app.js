@@ -4,6 +4,8 @@ import { useEvents } from './model.js';
 import { drawIcons } from './icons.js';
 import { BUILD } from './build.js';
 import { framed, tell, fromMaison } from './maison.js';
+import { startClock } from './clock.js';
+startClock(document.getElementById('clock'));
 import { $, $$ } from './ui.js';
 import { peoplePage, personPage } from './people.js';
 import { homePage, refreshCount } from './home.js';

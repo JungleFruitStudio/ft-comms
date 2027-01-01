@@ -80,9 +80,6 @@ textarea.input { resize: vertical; line-height: 1.5; }
 /* layout */
 .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 18px 12px; border-right: 1px solid var(--line); background: var(--bg); }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; padding: 2px 8px 20px; }
-.brand img { width: 38px; height: 38px; }
-.side .build { font-size: 11px; color: var(--faint); margin: 7px 0 14px 56px; font-variant-numeric: tabular-nums; }
 .nav { display: flex; flex-direction: column; gap: 1px; flex: 1; overflow: auto; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 500; font-size: 13.5px; }
 .nav a i { font-style: normal; width: 18px; text-align: center; color: var(--muted); }
@@ -152,7 +149,6 @@ body:not(.admin) .admin-only { display: none !important; }
 /* ======================================================================
    FT Events' own
    ====================================================================== */
-.side .build { margin-top: -14px; }
 .nav .ev-link { font-weight: 400; padding: 6px 10px; gap: 9px; }
 .nav .ev-link span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav .ev-link small { color: var(--faint); font-size: 11.5px; flex: none; }
@@ -579,3 +575,6 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .hi-f span { overflow-wrap: anywhere; }
 .hi-arrow { color: var(--faint); }
 @media (max-width: 860px) { .hi-f, .hi-f.one { grid-template-columns: 1fr; gap: 2px; } .hi-arrow { display: none; } }
+
+/* phone: the weather line in the drawer, as in FT Social */
+@media (max-width: 760px) { .side .clock { margin: -10px 0 10px 8px; font-size: 13px; } }
