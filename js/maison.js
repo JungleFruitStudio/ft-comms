@@ -1,7 +1,7 @@
 // Running inside FT Maison (the FT apps in one window, repo ft-maison): Maison signs in once and hands each app a
 // sign-in of its own, which the app then keeps and renews by itself. Opened on its own, the app does none of this.
 // Keep this file the same in every FT app.
-const ORIGINS = ['https://maison.foreigntongues.com', 'https://maison-seven-ecru.vercel.app'];   // the only pages a sign-in is taken from
+const ORIGINS = ['https://maison.foreigntongues.com', 'https://ft-maison.vercel.app'];   // the only pages a sign-in is taken from
 let home = null;   // Maison's address, once it has answered
 
 export const framed = window.parent !== window;
